@@ -1,0 +1,79 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Clock, PieChart, Plus, type LucideIcon } from "lucide-react";
+
+const items: { href: string; label: string; icon: LucideIcon }[] = [
+  { href: "/riwayat", label: "Riwayat", icon: Clock },
+  { href: "/tambah", label: "Tambahkan", icon: Plus },
+  { href: "/grafik", label: "Grafik", icon: PieChart },
+];
+
+function isActive(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export default function AppNav() {
+  const pathname = usePathname();
+
+  return (
+    <>
+      <header className="sticky top-0 z-20 hidden border-b border-line bg-surface md:block">
+        <div className="mx-auto flex h-14 w-full max-w-2xl items-center justify-between px-4">
+          <Link href="/riwayat" className="text-sm font-semibold text-ink">
+            E-Cash
+          </Link>
+          <nav aria-label="Navigasi utama" className="flex items-center gap-1">
+            {items.map((item) => {
+              const active = isActive(pathname, item.href);
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 ${
+                    active
+                      ? "bg-brand-soft text-brand-strong"
+                      : "text-muted hover:bg-brand-soft/50 hover:text-ink"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+      </header>
+
+      <nav
+        aria-label="Navigasi utama"
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface md:hidden"
+      >
+        <div className="mx-auto grid max-w-2xl grid-cols-3">
+          {items.map((item) => {
+            const active = isActive(pathname, item.href);
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={`flex flex-col items-center gap-1 border-t-2 py-2.5 text-[11px] font-medium transition-colors duration-150 ${
+                  active
+                    ? "border-brand-strong text-brand-strong"
+                    : "border-transparent text-muted"
+                }`}
+              >
+                <Icon className="h-5 w-5" />
+                {item.label}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    </>
+  );
+}

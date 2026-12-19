@@ -1,0 +1,106 @@
+import type { ExecuteValues } from "mysql2/promise";
+import { connection } from "next/server";
+import { db } from "./db";
+import { getMonthRange } from "./month";
+
+export type TransactionType = "INCOME" | "EXPENSE";
+
+export type Category = {
+  id: number;
+  name: string;
+  type: TransactionType;
+  iconName: string;
+  colorHex: string;
+  isCustom: boolean;
+};
+
+export type Transaction = {
+  id: number;
+  categoryId: number;
+  categoryName: string;
+  iconName: string;
+  colorHex: string;
+  type: TransactionType;
+  amount: number;
+  note: string | null;
+  date: string;
+};
+
+type CategoryRow = {
+  id: number;
+  name: string;
+  type: TransactionType;
+  icon_name: string;
+  color_hex: string;
+  is_custom: number | boolean;
+};
+
+type TransactionRow = {
+  id: number;
+  category_id: number;
+  type: TransactionType;
+  amount: string | number;
+  note: string | null;
+  transaction_date: string;
+  category_name: string;
+  icon_name: string;
+  color_hex: string;
+};
+
+async function queryRows<T>(sql: string, params: ExecuteValues[] = []): Promise<T> {
+  await connection();
+  const [rows] = await db.execute(sql, params);
+  return rows as T;
+}
+
+export async function getCategories(type?: TransactionType): Promise<Category[]> {
+  const sql = `SELECT id, name, type, icon_name, color_hex, is_custom
+    FROM categories
+    ${type ? "WHERE type = ?" : ""}
+    ORDER BY FIELD(type, 'EXPENSE', 'INCOME'), id`;
+  const rows = await queryRows<CategoryRow[]>(sql, type ? [type] : []);
+
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    type: row.type,
+    iconName: row.icon_name,
+    colorHex: row.color_hex,
+    isCustom: Boolean(row.is_custom),
+  }));
+}
+
+export async function getTransactions(month: string): Promise<Transaction[]> {
+  const { start, end } = getMonthRange(month);
+  const rows = await queryRows<TransactionRow[]>(
+    `SELECT t.id, t.category_id, t.type, t.amount, t.note, t.transaction_date,
+            c.name AS category_name, c.icon_name, c.color_hex
+     FROM transactions t
+     INNER JOIN categories c ON c.id = t.category_id
+     WHERE t.transaction_date >= ? AND t.transaction_date < ?
+     ORDER BY t.transaction_date DESC, t.id DESC`,
+    [start, end],
+  );
+
+  return rows.map((row) => ({
+    id: row.id,
+    categoryId: row.category_id,
+    categoryName: row.category_name,
+    iconName: row.icon_name,
+    colorHex: row.color_hex,
+    type: row.type,
+    amount: Number(row.amount),
+    note: row.note,
+    date: row.transaction_date,
+  }));
+}
+
+export async function getTodayInJakarta(): Promise<string> {
+  await connection();
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
