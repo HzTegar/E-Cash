@@ -10,7 +10,7 @@ import {
 } from "@/components/states";
 import { getTransactions, type Transaction } from "@/lib/ecash";
 import { getExpenseBreakdown, getIncomeBreakdown, getTotals } from "@/lib/format";
-import { parseMonth } from "@/lib/month";
+import { currentMonth, parseMonth } from "@/lib/month";
 
 type SearchParams = { month?: string | string[] };
 
@@ -21,7 +21,9 @@ export default function GrafikPage({
 }) {
   return (
     <>
-      <PageHeading title="Grafik" note="Ringkasan pemasukan dan pengeluaran per kategori." />
+      <div className="hidden md:block">
+        <PageHeading title="Grafik" note="Ringkasan pemasukan dan pengeluaran per kategori." />
+      </div>
       <Suspense
         fallback={
           <div className="space-y-4">
@@ -62,9 +64,13 @@ async function ChartContent({ searchParams }: { searchParams: Promise<SearchPara
   const totals = getTotals(transactions);
 
   return (
-    <div className="space-y-4">
-      <MonthNav month={month} />
+    <div className="md:space-y-4">
+      <div className="hidden md:block">
+        <MonthNav month={month} />
+      </div>
       <GrafikView
+        month={month}
+        currentMonthKey={currentMonth()}
         expenseTotal={totals.expense}
         expenseItems={getExpenseBreakdown(transactions)}
         incomeTotal={totals.income}

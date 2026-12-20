@@ -27,6 +27,9 @@ export default function RiwayatHeader({
     }
   }
 
+
+
+  
   return (
     <header className="-mx-4 -mt-6 mb-3 bg-brand px-4 pb-3.5 pt-3.5 text-ink md:hidden">
       <div className="relative flex items-center justify-center">

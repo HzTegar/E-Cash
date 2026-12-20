@@ -62,3 +62,16 @@ export function formatMonthShortName(month: string): string {
 export function monthYear(month: string): number {
   return Number(month.slice(0, 4));
 }
+
+export function monthDiff(from: string, to: string): number {
+  const [fromYear, fromMonth] = from.split("-").map(Number);
+  const [toYear, toMonth] = to.split("-").map(Number);
+  return (toYear - fromYear) * 12 + (toMonth - fromMonth);
+}
+
+export function monthList(start: string, end: string): string[] {
+  const count = monthDiff(start, end);
+  if (count < 0) return [];
+
+  return Array.from({ length: count + 1 }, (_, index) => shiftMonth(start, index));
+}
