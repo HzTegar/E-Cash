@@ -50,6 +50,15 @@ export function formatMonthName(month: string): string {
   }).format(new Date(`${month}-01T00:00:00Z`));
 }
 
+export function formatMonthShortName(month: string): string {
+  return new Intl.DateTimeFormat("id-ID", {
+    month: "short",
+    timeZone: "UTC",
+  })
+    .format(new Date(`${month}-01T00:00:00Z`))
+    .replace(/\./g, "");
+}
+
 export function monthYear(month: string): number {
   return Number(month.slice(0, 4));
 }

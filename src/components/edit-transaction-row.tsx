@@ -5,7 +5,7 @@ import { Pencil, Trash2 } from "lucide-react";
 import { deleteTransactionAction, updateTransactionAction } from "@/app/actions";
 import { initialActionState } from "@/lib/action-state";
 import type { Category, Transaction, TransactionType } from "@/lib/ecash";
-import { formatRupiah, formatShortDate } from "@/lib/format";
+import { formatAmount, formatRupiah, formatShortDate } from "@/lib/format";
 import CategoryIcon from "./category-icon";
 
 export default function EditTransactionRow({
@@ -46,34 +46,51 @@ export default function EditTransactionRow({
 
   return (
     <div>
-      <article className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3">
-        <div
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
-          style={{
-            backgroundColor: `${transaction.colorHex}1A`,
-            color: transaction.colorHex,
-          }}
+      <article className="flex items-center gap-3 bg-surface px-4 py-3 md:rounded-xl md:border md:border-line md:p-3">
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          aria-expanded={open}
+          className="flex min-w-0 flex-1 items-center gap-3 text-left md:pointer-events-none"
         >
-          <CategoryIcon name={transaction.iconName} className="h-[22px] w-[22px]" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-ink">
-            {transaction.categoryName}
+          <div
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full md:h-11 md:w-11 md:rounded-xl"
+            style={{
+              backgroundColor: `${transaction.colorHex}1A`,
+              color: transaction.colorHex,
+            }}
+          >
+            <CategoryIcon name={transaction.iconName} className="h-5 w-5 md:h-[22px] md:w-[22px]" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium text-ink md:hidden">
+              {transaction.note || transaction.categoryName}
+            </p>
+            <p className="hidden truncate text-sm font-medium text-ink md:block">
+              {transaction.categoryName}
+            </p>
+            <p className="hidden truncate text-xs text-muted md:block">
+              {formatShortDate(transaction.date)} ·{" "}
+              {transaction.note || (isIncome ? "Pemasukan" : "Pengeluaran")}
+            </p>
+          </div>
+          <p
+            className={`shrink-0 text-sm font-medium tabular-nums md:font-semibold ${
+              isIncome ? "text-income" : "text-expense"
+            }`}
+          >
+            <span className="md:hidden">
+              {isIncome ? "+" : "-"}
+              {formatAmount(transaction.amount)}
+            </span>
+            <span className="hidden md:inline">
+              {isIncome ? "+" : "-"}
+              {formatRupiah(transaction.amount)}
+            </span>
           </p>
-          <p className="truncate text-xs text-muted">
-            {formatShortDate(transaction.date)} ·{" "}
-            {transaction.note || (isIncome ? "Pemasukan" : "Pengeluaran")}
-          </p>
-        </div>
-        <p
-          className={`shrink-0 text-sm font-semibold tabular-nums ${
-            isIncome ? "text-income" : "text-expense"
-          }`}
-        >
-          {isIncome ? "+" : "-"}
-          {formatRupiah(transaction.amount)}
-        </p>
-        <div className="flex shrink-0 items-center gap-1">
+        </button>
+
+        <div className="hidden shrink-0 items-center gap-1 md:flex">
           <button
             type="button"
             aria-label="Ubah transaksi"
@@ -100,7 +117,7 @@ export default function EditTransactionRow({
       {open && (
         <form
           action={action}
-          className="mt-2 space-y-3 rounded-xl border border-line bg-surface p-3"
+          className="space-y-3 border-t border-line-soft bg-surface px-4 py-3 md:mt-2 md:rounded-xl md:border md:border-line md:p-3"
         >
           <input type="hidden" name="id" value={transaction.id} />
           <input type="hidden" name="type" value={type} />
@@ -178,22 +195,37 @@ export default function EditTransactionRow({
             </p>
           )}
 
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="rounded-lg border border-line px-3 py-2 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink"
-            >
-              Batal
-            </button>
+          <div className="flex items-center justify-between gap-2 md:justify-end">
             <button
               type="submit"
-              disabled={pending || !activeCategoryId || Number(amount) <= 0}
-              className="rounded-lg bg-brand px-3 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-brand-strong disabled:cursor-not-allowed disabled:bg-line"
+              formAction={deleteTransactionAction}
+              formNoValidate
+              onClick={(event) => {
+                if (!window.confirm("Hapus transaksi ini?")) event.preventDefault();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-expense/30 px-3 py-2 text-sm font-medium text-expense transition-colors duration-150 hover:bg-expense-soft md:hidden"
             >
-              Simpan perubahan
+              <Trash2 className="h-4 w-4" />
+              Hapus
             </button>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="rounded-lg border border-line px-3 py-2 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={pending || !activeCategoryId || Number(amount) <= 0}
+                className="rounded-lg bg-brand px-3 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-brand-strong disabled:cursor-not-allowed disabled:bg-line"
+              >
+                Simpan perubahan
+              </button>
+            </div>
           </div>
+          <input type="hidden" name="month" value={month} />
         </form>
       )}
     </div>

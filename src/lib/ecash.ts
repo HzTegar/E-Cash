@@ -1,4 +1,4 @@
-﻿import type { ExecuteValues } from "mysql2/promise";
+import type { ExecuteValues } from "mysql2/promise";
 import { connection } from "next/server";
 import { db } from "./db";
 import { getMonthRange } from "./month";
@@ -89,7 +89,7 @@ export async function getCategories(type?: TransactionType): Promise<Category[]>
     name: row.name,
     type: row.type,
     iconName: row.icon_name,
-    colorHex: row.color_hex,
+    colorHex: row.color_hex.toUpperCase(),
     isCustom: Boolean(row.is_custom),
   }));
 }
@@ -111,7 +111,7 @@ export async function getTransactions(month: string): Promise<Transaction[]> {
     categoryId: row.category_id,
     categoryName: row.category_name,
     iconName: row.icon_name,
-    colorHex: row.color_hex,
+    colorHex: row.color_hex.toUpperCase(),
     type: row.type,
     amount: Number(row.amount),
     note: row.note,

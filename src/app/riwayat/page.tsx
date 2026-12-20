@@ -1,6 +1,7 @@
 import { io } from "next/cache";
 import { Suspense } from "react";
 import MonthNav from "@/components/month-nav";
+import RiwayatHeader from "@/components/riwayat-header";
 import TransactionList from "@/components/transaction-list";
 import {
   ActionNotice,
@@ -79,7 +80,9 @@ export default function RiwayatPage({
 }) {
   return (
     <>
-      <PageHeading title="Riwayat" note="Transaksi bulan aktif, terbaru lebih dulu." />
+      <div className="hidden md:block">
+        <PageHeading title="Riwayat" note="Transaksi bulan aktif, terbaru lebih dulu." />
+      </div>
       <Suspense
         fallback={
           <div className="space-y-4">
@@ -103,14 +106,24 @@ async function RiwayatContent({ searchParams }: { searchParams: Promise<SearchPa
 
   return (
     <>
-      <MonthNav month={month} />
+      <RiwayatHeader
+        month={month}
+        expense={totals.expense}
+        income={totals.income}
+        net={totals.net}
+      />
+
+      <div className="hidden md:block">
+        <MonthNav month={month} />
+      </div>
+
       <Notice params={params} />
 
       {!result.ok ? (
         <ErrorNotice message="Pastikan MySQL berjalan dan database ecash bisa diakses, lalu muat ulang halaman." />
       ) : (
         <>
-          <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="mb-5 hidden grid-cols-3 gap-3 md:grid">
             <SummaryCard
               label="Pemasukan"
               value={formatRupiah(totals.income)}
@@ -125,7 +138,6 @@ async function RiwayatContent({ searchParams }: { searchParams: Promise<SearchPa
               label="Sisa / Saldo"
               value={formatRupiah(totals.net)}
               tone={totals.net < 0 ? "expense" : totals.net > 0 ? "income" : "ink"}
-              className="col-span-2 sm:col-span-1"
             />
           </div>
 

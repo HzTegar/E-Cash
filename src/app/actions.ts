@@ -7,6 +7,63 @@ import { fail, type ActionState } from "@/lib/action-state";
 import type { TransactionType } from "@/lib/ecash";
 import { parseMonth } from "@/lib/month";
 
+// Distinct palette. Used to auto-pick a color not already used by another category of the same type.
+const CATEGORY_PALETTE = [
+  "#0E7490",
+  "#059669",
+  "#2563EB",
+  "#7C3AED",
+  "#DC2626",
+  "#D97706",
+  "#0891B2",
+  "#16A34A",
+  "#EA580C",
+  "#4F46E5",
+  "#BE185D",
+  "#65A30D",
+  "#9333EA",
+  "#0284C7",
+  "#CA8A04",
+  "#475569",
+];
+
+function normalizeHex(value: string): string | null {
+  const v = value.trim().toUpperCase();
+  return /^#[0-9A-F]{6}$/.test(v) ? v : null;
+}
+
+async function pickDistinctColor(type: TransactionType, preferred: string | null): Promise<string> {
+  const [rows] = await db.execute(
+    "SELECT color_hex FROM categories WHERE type = ?",
+    [type],
+  );
+  const used = new Set(
+    (rows as Array<{ color_hex: string }>).map((r) => r.color_hex.toUpperCase()),
+  );
+
+  if (preferred && !used.has(preferred)) return preferred;
+
+  for (const color of CATEGORY_PALETTE) {
+    if (!used.has(color)) return color;
+  }
+
+  for (let i = 0; i < 360; i += 23) {
+    const hex = hslToHex(i, 65, 45);
+    if (!used.has(hex)) return hex;
+  }
+  return preferred ?? CATEGORY_PALETTE[0];
+}
+
+function hslToHex(h: number, s: number, l: number): string {
+  const s1 = s / 100;
+  const l1 = l / 100;
+  const k = (n: number) => (n + h / 30) % 12;
+  const a = s1 * Math.min(l1, 1 - l1);
+  const f = (n: number) => l1 - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  const toHex = (x: number) => Math.round(x * 255).toString(16).padStart(2, "0").toUpperCase();
+  return "#" + toHex(f(0)) + toHex(f(8)) + toHex(f(4));
+}
+
 type TransactionInput = {
   type: TransactionType;
   categoryId: number;
@@ -37,7 +94,7 @@ function parseTransaction(
   }
 
   const date = String(formData.get("date") ?? "");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00`))) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date + "T00:00:00"))) {
     return { ok: false, message: "Masukkan tanggal transaksi yang valid." };
   }
 
@@ -69,6 +126,7 @@ function revalidateCashPaths() {
   revalidatePath("/riwayat");
   revalidatePath("/grafik");
   revalidatePath("/tambah");
+  revalidatePath("/laporan");
 }
 
 export async function createTransactionAction(
@@ -166,10 +224,10 @@ export async function createCategoryAction(
   }
 
   const iconName = String(formData.get("iconName") ?? "Package").trim().slice(0, 50);
-  const colorInput = String(formData.get("colorHex") ?? "");
-  const colorHex = /^#[0-9a-fA-F]{6}$/.test(colorInput) ? colorInput : "#38BDF8";
+  const preferred = normalizeHex(String(formData.get("colorHex") ?? ""));
 
   try {
+    const colorHex = await pickDistinctColor(type, preferred);
     await db.execute(
       `INSERT INTO categories (name, type, icon_name, color_hex, is_custom)
        VALUES (?, ?, ?, ?, TRUE)`,

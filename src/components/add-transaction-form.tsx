@@ -28,7 +28,45 @@ const iconOptions = [
   "Plus",
 ];
 
-const palette = ["#38BDF8", "#10B981", "#F59E0B", "#EF4444", "#6366F1", "#64748B"];
+const palette = [
+  "#0E7490",
+  "#059669",
+  "#2563EB",
+  "#7C3AED",
+  "#DC2626",
+  "#D97706",
+  "#0891B2",
+  "#16A34A",
+  "#EA580C",
+  "#4F46E5",
+  "#BE185D",
+  "#65A30D",
+  "#9333EA",
+  "#0284C7",
+  "#CA8A04",
+  "#475569",
+];
+
+function pickAvailableColor(used: Set<string>, preferred?: string): string {
+  const pref = preferred?.toUpperCase();
+  if (pref && !used.has(pref)) return pref;
+  for (const c of palette) {
+    if (!used.has(c.toUpperCase())) return c;
+  }
+  // fallback: generate a hue-spaced color
+  for (let i = 0; i < 360; i += 23) {
+    const h = i / 360;
+    const sVal = 0.65;
+    const lVal = 0.45;
+    const k = (n: number) => (n + h * 12) % 12;
+    const a = sVal * Math.min(lVal, 1 - lVal);
+    const f = (n: number) => lVal - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    const toHex = (x: number) => Math.round(x * 255).toString(16).padStart(2, "0").toUpperCase();
+    const hex = "#" + toHex(f(0)) + toHex(f(8)) + toHex(f(4));
+    if (!used.has(hex)) return hex;
+  }
+  return palette[0];
+}
 
 export default function AddTransactionForm({
   categories,
@@ -44,6 +82,7 @@ export default function AddTransactionForm({
   const [date, setDate] = useState(today);
   const [note, setNote] = useState("");
   const [showCategoryForm, setShowCategoryForm] = useState(false);
+  const [newCategoryColor, setNewCategoryColor] = useState(palette[0]);
 
   const [transactionState, transactionAction, transactionPending] = useActionState(
     createTransactionAction,
@@ -77,6 +116,14 @@ export default function AddTransactionForm({
 
   function handleCategorySelect(categoryId: number) {
     setSelectedId(categoryId);
+  }
+
+  function openCategoryForm() {
+    const used = new Set(
+      categories.filter((c) => c.type === "EXPENSE").map((c) => c.colorHex.toUpperCase()),
+    );
+    setNewCategoryColor(pickAvailableColor(used));
+    setShowCategoryForm(true);
   }
 
   function handleCategorySubmit(event: FormEvent<HTMLFormElement>) {
@@ -211,17 +258,36 @@ export default function AddTransactionForm({
                   </label>
                   <label className="block text-xs font-normal text-muted">
                     Warna
-                    <select
-                      name="colorHex"
-                      defaultValue={palette[0]}
-                      className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-brand-strong"
-                    >
-                      {palette.map((color) => (
-                        <option key={color} value={color}>
-                          {color}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="mt-1 flex items-center gap-2">
+                      <span
+                        className="h-9 w-9 shrink-0 rounded-lg border border-line"
+                        style={{ backgroundColor: newCategoryColor }}
+                        aria-hidden="true"
+                      />
+                      <select
+                        name="colorHex"
+                        value={newCategoryColor}
+                        onChange={(e) => setNewCategoryColor(e.target.value)}
+                        className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-brand-strong"
+                      >
+                        {palette.map((color) => {
+                          const used = categories.some(
+                            (c) =>
+                              c.type === "EXPENSE" &&
+                              c.colorHex.toUpperCase() === color.toUpperCase(),
+                          );
+                          const taken = used && color.toUpperCase() !== newCategoryColor.toUpperCase();
+                          return (
+                            <option key={color} value={color}>
+                              {color}{taken ? " (sudah dipakai)" : ""}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+                    <span className="mt-1 block text-[11px] text-muted">
+                      Warna yang sudah dipakai kategori lain ditandai.
+                    </span>
                   </label>
                 </div>
                 <div className="flex items-center gap-2">
@@ -245,7 +311,7 @@ export default function AddTransactionForm({
             ) : (
               <button
                 type="button"
-                onClick={() => setShowCategoryForm(true)}
+                onClick={openCategoryForm}
                 className="flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-brand bg-brand-soft/30 p-2 text-xs font-medium text-brand-strong transition-colors duration-150 hover:bg-brand-soft"
               >
                 <CategoryIcon name="Plus" className="h-[22px] w-[22px]" />
