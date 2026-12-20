@@ -6,7 +6,9 @@ import { getCategories, getTodayInJakarta, type Category } from "@/lib/ecash";
 export default function TambahPage() {
   return (
     <>
-      <PageHeading title="Tambahkan" note="Catat transaksi baru dalam beberapa ketukan." />
+      <div className="hidden md:block">
+        <PageHeading title="Tambahkan" note="Catat transaksi baru dalam beberapa ketukan." />
+      </div>
       <Suspense fallback={<FormSkeleton />}>
         <FormContent />
       </Suspense>
