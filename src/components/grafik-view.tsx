@@ -119,14 +119,6 @@ export default function GrafikView({
               );
             })}
           </div>
-
-          <Link
-            href={`/riwayat/kalender?month=${month}`}
-            aria-label="Buka kalender bulanan"
-            className="absolute right-0 flex h-8 w-8 items-center justify-center rounded-lg text-ink transition-colors duration-150 hover:bg-surface/35"
-          >
-            <Calendar className="h-5 w-5" aria-hidden="true" />
-          </Link>
         </div>
       </header>
 
