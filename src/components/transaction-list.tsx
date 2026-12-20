@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import EditTransactionRow from "./edit-transaction-row";
-import type { Category, Transaction, TransactionType } from "@/lib/ecash";
+import type { Transaction, TransactionType } from "@/lib/ecash";
 import { formatAmount, formatDateLabel, formatGroupDateParts, getTotals } from "@/lib/format";
 
 type Filter = "ALL" | TransactionType;
@@ -16,11 +16,9 @@ const filters: { value: Filter; label: string }[] = [
 
 export default function TransactionList({
   transactions,
-  categories,
   month,
 }: {
   transactions: Transaction[];
-  categories: Category[];
   month: string;
 }) {
   const [filter, setFilter] = useState<Filter>("ALL");
@@ -107,7 +105,6 @@ export default function TransactionList({
                     <EditTransactionRow
                       key={transaction.id}
                       transaction={transaction}
-                      categories={categories}
                       month={month}
                     />
                   ))}

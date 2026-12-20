@@ -1,31 +1,25 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import { deleteTransactionAction } from "@/app/actions";
-import type { Category, Transaction } from "@/lib/ecash";
+import type { Transaction } from "@/lib/ecash";
 import { formatAmount, formatRupiah, formatShortDate } from "@/lib/format";
 import CategoryIcon from "./category-icon";
-import TransactionDetailDialog, { type DialogMode } from "./transaction-detail-dialog";
+import TransactionDetailDialog from "./transaction-detail-dialog";
 
 export default function EditTransactionRow({
   transaction,
-  categories,
   month,
 }: {
   transaction: Transaction;
-  categories: Category[];
   month: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<DialogMode>("detail");
 
   const isIncome = transaction.type === "INCOME";
-
-  function openDialog(nextMode: DialogMode) {
-    setMode(nextMode);
-    setOpen(true);
-  }
+  const editHref = `/tambah?edit=${transaction.id}&month=${month}`;
 
   function confirmDelete(event: FormEvent<HTMLFormElement>) {
     if (!window.confirm("Hapus transaksi ini?")) event.preventDefault();
@@ -36,7 +30,7 @@ export default function EditTransactionRow({
       <article className="flex items-center gap-3 bg-surface px-4 py-3 transition-colors duration-150 hover:bg-app-bg/60 md:rounded-xl md:border md:border-line md:p-3">
         <button
           type="button"
-          onClick={() => openDialog("detail")}
+          onClick={() => setOpen(true)}
           aria-haspopup="dialog"
           aria-expanded={open}
           className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
@@ -79,15 +73,13 @@ export default function EditTransactionRow({
         </button>
 
         <div className="hidden shrink-0 items-center gap-1 md:flex">
-          <button
-            type="button"
+          <Link
+            href={editHref}
             aria-label="Ubah transaksi"
-            aria-haspopup="dialog"
-            onClick={() => openDialog("edit")}
             className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-brand-soft hover:text-brand-strong"
           >
             <Pencil className="h-4 w-4" />
-          </button>
+          </Link>
           <form action={deleteTransactionAction} onSubmit={confirmDelete}>
             <input type="hidden" name="id" value={transaction.id} />
             <input type="hidden" name="month" value={month} />
@@ -104,11 +96,9 @@ export default function EditTransactionRow({
 
       <TransactionDetailDialog
         open={open}
-        mode={mode}
-        onModeChange={setMode}
         transaction={transaction}
-        categories={categories}
         month={month}
+        editHref={editHref}
         onClose={() => setOpen(false)}
       />
     </div>

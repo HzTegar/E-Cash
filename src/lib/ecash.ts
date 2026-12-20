@@ -94,6 +94,20 @@ export async function getCategories(type?: TransactionType): Promise<Category[]>
   }));
 }
 
+function mapTransactionRow(row: TransactionRow): Transaction {
+  return {
+    id: row.id,
+    categoryId: row.category_id,
+    categoryName: row.category_name,
+    iconName: row.icon_name,
+    colorHex: row.color_hex.toUpperCase(),
+    type: row.type,
+    amount: Number(row.amount),
+    note: row.note,
+    date: row.transaction_date,
+  };
+}
+
 export async function getTransactions(month: string): Promise<Transaction[]> {
   const { start, end } = getMonthRange(month);
   const rows = await queryRows<TransactionRow[]>(
@@ -106,17 +120,23 @@ export async function getTransactions(month: string): Promise<Transaction[]> {
     [start, end],
   );
 
-  return rows.map((row) => ({
-    id: row.id,
-    categoryId: row.category_id,
-    categoryName: row.category_name,
-    iconName: row.icon_name,
-    colorHex: row.color_hex.toUpperCase(),
-    type: row.type,
-    amount: Number(row.amount),
-    note: row.note,
-    date: row.transaction_date,
-  }));
+  return rows.map(mapTransactionRow);
+}
+
+export async function getTransaction(id: number): Promise<Transaction | null> {
+  if (!Number.isInteger(id) || id <= 0) return null;
+
+  const rows = await queryRows<TransactionRow[]>(
+    `SELECT t.id, t.category_id, t.type, t.amount, t.note, t.transaction_date,
+            c.name AS category_name, c.icon_name, c.color_hex
+     FROM transactions t
+     INNER JOIN categories c ON c.id = t.category_id
+     WHERE t.id = ?
+     LIMIT 1`,
+    [id],
+  );
+
+  return rows[0] ? mapTransactionRow(rows[0]) : null;
 }
 
 export async function getTodayInJakarta(): Promise<string> {
@@ -140,6 +160,22 @@ export async function getAllTimeTotals(): Promise<AllTimeTotals> {
   const income = Number(row.income ?? 0);
   const expense = Number(row.expense ?? 0);
   return { income, expense, balance: income - expense };
+}
+
+export async function getMonthSummary(month: string): Promise<MonthlySummary> {
+  const { start, end } = getMonthRange(month);
+  const rows = await queryRows<TotalsRow[]>(
+    `SELECT
+       COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE 0 END), 0) AS income,
+       COALESCE(SUM(CASE WHEN type = 'EXPENSE' THEN amount ELSE 0 END), 0) AS expense
+     FROM transactions
+     WHERE transaction_date >= ? AND transaction_date < ?`,
+    [start, end],
+  );
+  const row = rows[0] ?? { income: 0, expense: 0 };
+  const income = Number(row.income ?? 0);
+  const expense = Number(row.expense ?? 0);
+  return { month, income, expense, balance: income - expense };
 }
 
 export async function getMonthlySummary(): Promise<MonthlySummary[]> {

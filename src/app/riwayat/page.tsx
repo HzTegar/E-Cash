@@ -10,7 +10,7 @@ import {
   MonthNavSkeleton,
   PageHeading,
 } from "@/components/states";
-import { getCategories, getTransactions, type Category, type Transaction } from "@/lib/ecash";
+import { getTransactions, type Transaction } from "@/lib/ecash";
 import { formatRupiah, getTotals } from "@/lib/format";
 import { parseMonth } from "@/lib/month";
 
@@ -58,16 +58,13 @@ function SummaryCard({
 }
 
 type MonthData =
-  | { ok: true; transactions: Transaction[]; categories: Category[] }
+  | { ok: true; transactions: Transaction[] }
   | { ok: false };
 
 async function loadMonthData(month: string): Promise<MonthData> {
   try {
-    const [transactions, categories] = await Promise.all([
-      getTransactions(month),
-      getCategories(),
-    ]);
-    return { ok: true, transactions, categories };
+    const transactions = await getTransactions(month);
+    return { ok: true, transactions };
   } catch {
     return { ok: false };
   }
@@ -141,11 +138,7 @@ async function RiwayatContent({ searchParams }: { searchParams: Promise<SearchPa
             />
           </div>
 
-          <TransactionList
-            transactions={result.transactions}
-            categories={result.categories}
-            month={month}
-          />
+          <TransactionList transactions={result.transactions} month={month} />
         </>
       )}
     </>

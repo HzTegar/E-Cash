@@ -11,9 +11,9 @@ import {
   useTransition,
   type FormEvent,
 } from "react";
-import { createCategoryAction, createTransactionAction } from "@/app/actions";
+import { createCategoryAction, createTransactionAction, updateTransactionAction } from "@/app/actions";
 import { initialActionState } from "@/lib/action-state";
-import type { Category, TransactionType } from "@/lib/ecash";
+import type { Category, Transaction, TransactionType } from "@/lib/ecash";
 import { formatAmount, formatShortDate } from "@/lib/format";
 import CategoryIcon from "./category-icon";
 
@@ -86,25 +86,34 @@ function formatExpressionDisplay(raw: string): string {
   return raw.replace(/\d+/g, (digits) => formatAmount(Number(digits)));
 }
 
+type Props = {
+  categories: Category[];
+  today: string;
+  transaction?: Transaction;
+  returnMonth?: string;
+};
+
 export default function AddTransactionForm({
   categories,
   today,
-}: {
-  categories: Category[];
-  today: string;
-}) {
+  transaction,
+  returnMonth,
+}: Props) {
   const router = useRouter();
-  const [type, setType] = useState<TransactionType>("EXPENSE");
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [amount, setAmount] = useState("");
-  const [expression, setExpression] = useState("");
-  const [date, setDate] = useState(today);
-  const [note, setNote] = useState("");
+  const isEdit = Boolean(transaction);
+  const backHref = `/riwayat?month=${returnMonth ?? (transaction ? transaction.date.slice(0, 7) : today.slice(0, 7))}`;
+
+  const [type, setType] = useState<TransactionType>(transaction?.type ?? "EXPENSE");
+  const [selectedId, setSelectedId] = useState<number | null>(transaction?.categoryId ?? null);
+  const [amount, setAmount] = useState(transaction ? String(transaction.amount) : "");
+  const [expression, setExpression] = useState(transaction ? String(transaction.amount) : "");
+  const [date, setDate] = useState(transaction?.date ?? today);
+  const [note, setNote] = useState(transaction?.note ?? "");
   const [showCategoryForm, setShowCategoryForm] = useState(false);
   const [newCategoryColor, setNewCategoryColor] = useState(palette[0]);
 
   const [transactionState, transactionAction, transactionPending] = useActionState(
-    createTransactionAction,
+    isEdit ? updateTransactionAction : createTransactionAction,
     initialActionState,
   );
   const [categoryPending, startCategoryTransition] = useTransition();
@@ -205,13 +214,15 @@ export default function AddTransactionForm({
           <div className="grid grid-cols-[1fr_auto_1fr] items-center">
             <div className="flex justify-start">
               <Link
-                href="/riwayat"
+                href={backHref}
                 className="text-sm font-medium text-ink transition-opacity hover:opacity-75"
               >
                 Batalkan
               </Link>
             </div>
-            <h1 className="text-center text-base font-bold tracking-tight">Tambahkan</h1>
+            <h1 className="text-center text-base font-bold tracking-tight">
+              {isEdit ? "Edit" : "Tambahkan"}
+            </h1>
             <div />
           </div>
 
@@ -372,6 +383,9 @@ export default function AddTransactionForm({
             action={transactionAction}
             className="fixed inset-x-0 bottom-0 z-30 border-t border-line-soft bg-app-bg px-2 pb-3 pt-2 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]"
           >
+            {isEdit && transaction && (
+              <input type="hidden" name="id" value={transaction.id} />
+            )}
             <input type="hidden" name="type" value={type} />
             <input type="hidden" name="categoryId" value={activeCategoryId ?? ""} />
             <input type="hidden" name="amount" value={computedAmount > 0 ? String(computedAmount) : ""} />
@@ -498,7 +512,7 @@ export default function AddTransactionForm({
               </button>
               <button
                 type="submit"
-                aria-label="Simpan transaksi"
+                aria-label={isEdit ? "Simpan perubahan" : "Simpan transaksi"}
                 disabled={!canSubmit}
                 className={`flex h-12 items-center justify-center rounded-lg transition-colors duration-150 ${
                   canSubmit
@@ -691,6 +705,9 @@ export default function AddTransactionForm({
         </section>
 
         <form id="transaction-form" action={transactionAction} className="space-y-5">
+          {isEdit && transaction && (
+            <input type="hidden" name="id" value={transaction.id} />
+          )}
           <input type="hidden" name="type" value={type} />
           <input type="hidden" name="categoryId" value={activeCategoryId ?? ""} />
 
@@ -763,7 +780,7 @@ export default function AddTransactionForm({
         )}
 
         <div className="flex items-center justify-between gap-3">
-          <Link href="/riwayat" className="text-sm text-muted hover:text-ink">
+          <Link href={backHref} className="text-sm text-muted hover:text-ink">
             Batal
           </Link>
           <button
@@ -772,7 +789,7 @@ export default function AddTransactionForm({
             disabled={!canSubmit}
             className="rounded-lg bg-brand px-5 py-2.5 text-sm font-medium text-white transition-colors duration-150 hover:bg-brand-strong disabled:cursor-not-allowed disabled:bg-line"
           >
-            Simpan transaksi
+            {isEdit ? "Simpan perubahan" : "Simpan transaksi"}
           </button>
         </div>
       </div>
