@@ -1,6 +1,5 @@
 "use client";
 
-import { Calendar } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import DonutChart from "./donut-chart";
@@ -49,7 +48,7 @@ export default function GrafikView({
   const [newerPages, setNewerPages] = useState(0);
   const stripRef = useRef<HTMLDivElement>(null);
   const activeTabRef = useRef<HTMLAnchorElement>(null);
-  const scrollAdjustRef = useRef<{ before: number; direction: "older" | "newer" } | null>(null);
+  const scrollAdjustRef = useRef<{ before: number; direction: "older" | "newer" | "older-collapse" } | null>(null);
 
   const isExpense = view === "EXPENSE";
 
@@ -67,12 +66,27 @@ export default function GrafikView({
     else setNewerPages((pages) => pages + 1);
   }
 
+  function collapseMonths(direction: "older" | "newer") {
+    const strip = stripRef.current;
+    if (!strip) return;
+
+    if (direction === "older") {
+      scrollAdjustRef.current = { before: strip.scrollWidth, direction: "older-collapse" };
+      setOlderPages((pages) => Math.max(0, pages - 1));
+      return;
+    }
+
+    setNewerPages((pages) => Math.max(0, pages - 1));
+  }
+
   useEffect(() => {
     const strip = stripRef.current;
     const adjust = scrollAdjustRef.current;
     if (strip && adjust) {
       if (adjust.direction === "older") {
         strip.scrollLeft += strip.scrollWidth - adjust.before;
+      } else if (adjust.direction === "older-collapse") {
+        strip.scrollLeft = Math.max(0, strip.scrollLeft - (adjust.before - strip.scrollWidth));
       }
       scrollAdjustRef.current = null;
     }
@@ -131,6 +145,17 @@ export default function GrafikView({
           ref={stripRef}
           className="flex gap-1 overflow-x-auto px-2 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
+          {olderPages > 0 ? (
+            <button
+              type="button"
+              onClick={() => collapseMonths("older")}
+              aria-label="Sembunyikan 12 bulan sebelum"
+              className="min-w-[72px] shrink-0 rounded-lg border border-line bg-surface px-2 py-2 text-center text-[11px] font-semibold text-muted transition-colors duration-150 hover:border-brand hover:text-brand-strong"
+            >
+              Tutup
+            </button>
+          ) : null}
+
           <button
             type="button"
             onClick={() => extendMonths("older")}
@@ -167,6 +192,17 @@ export default function GrafikView({
           >
             Bulan berikut
           </button>
+
+          {newerPages > 0 ? (
+            <button
+              type="button"
+              onClick={() => collapseMonths("newer")}
+              aria-label="Sembunyikan 12 bulan berikut"
+              className="min-w-[72px] shrink-0 rounded-lg border border-line bg-surface px-2 py-2 text-center text-[11px] font-semibold text-muted transition-colors duration-150 hover:border-brand hover:text-brand-strong"
+            >
+              Tutup
+            </button>
+          ) : null}
         </div>
       </nav>
 

@@ -5,8 +5,8 @@ import { usePathname } from "next/navigation";
 import { Clock, PieChart, Plus, FileText, type LucideIcon } from "lucide-react";
 
 const items: { href: string; label: string; icon: LucideIcon }[] = [
-  { href: "/riwayat", label: "Riwayat", icon: Clock },
   { href: "/tambah", label: "Tambahkan", icon: Plus },
+  { href: "/riwayat", label: "Riwayat", icon: Clock },
   { href: "/grafik", label: "Grafik", icon: PieChart },
   { href: "/laporan", label: "Laporan", icon: FileText },
 ];

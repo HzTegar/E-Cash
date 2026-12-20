@@ -1,12 +1,12 @@
 "use client";
 
-import { useActionState, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Pencil, Trash2 } from "lucide-react";
-import { deleteTransactionAction, updateTransactionAction } from "@/app/actions";
-import { initialActionState } from "@/lib/action-state";
-import type { Category, Transaction, TransactionType } from "@/lib/ecash";
+import { deleteTransactionAction } from "@/app/actions";
+import type { Category, Transaction } from "@/lib/ecash";
 import { formatAmount, formatRupiah, formatShortDate } from "@/lib/format";
 import CategoryIcon from "./category-icon";
+import TransactionDetailDialog, { type DialogMode } from "./transaction-detail-dialog";
 
 export default function EditTransactionRow({
   transaction,
@@ -18,26 +18,13 @@ export default function EditTransactionRow({
   month: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [type, setType] = useState<TransactionType>(transaction.type);
-  const [categoryId, setCategoryId] = useState(transaction.categoryId);
-  const [amount, setAmount] = useState(String(transaction.amount));
-  const [date, setDate] = useState(transaction.date);
-  const [note, setNote] = useState(transaction.note ?? "");
-  const [state, action, pending] = useActionState(
-    updateTransactionAction,
-    initialActionState,
-  );
+  const [mode, setMode] = useState<DialogMode>("detail");
 
-  const visibleCategories = categories.filter((category) => category.type === type);
-  const activeCategoryId =
-    visibleCategories.find((category) => category.id === categoryId)?.id ??
-    visibleCategories[0]?.id ??
-    null;
   const isIncome = transaction.type === "INCOME";
 
-  function changeType(next: TransactionType) {
-    setType(next);
-    setCategoryId(categories.find((category) => category.type === next)?.id ?? 0);
+  function openDialog(nextMode: DialogMode) {
+    setMode(nextMode);
+    setOpen(true);
   }
 
   function confirmDelete(event: FormEvent<HTMLFormElement>) {
@@ -46,12 +33,13 @@ export default function EditTransactionRow({
 
   return (
     <div>
-      <article className="flex items-center gap-3 bg-surface px-4 py-3 md:rounded-xl md:border md:border-line md:p-3">
+      <article className="flex items-center gap-3 bg-surface px-4 py-3 transition-colors duration-150 hover:bg-app-bg/60 md:rounded-xl md:border md:border-line md:p-3">
         <button
           type="button"
-          onClick={() => setOpen((value) => !value)}
+          onClick={() => openDialog("detail")}
+          aria-haspopup="dialog"
           aria-expanded={open}
-          className="flex min-w-0 flex-1 items-center gap-3 text-left md:pointer-events-none"
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
         >
           <div
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full md:h-11 md:w-11 md:rounded-xl"
@@ -94,8 +82,8 @@ export default function EditTransactionRow({
           <button
             type="button"
             aria-label="Ubah transaksi"
-            aria-expanded={open}
-            onClick={() => setOpen((value) => !value)}
+            aria-haspopup="dialog"
+            onClick={() => openDialog("edit")}
             className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-brand-soft hover:text-brand-strong"
           >
             <Pencil className="h-4 w-4" />
@@ -114,120 +102,15 @@ export default function EditTransactionRow({
         </div>
       </article>
 
-      {open && (
-        <form
-          action={action}
-          className="space-y-3 border-t border-line-soft bg-surface px-4 py-3 md:mt-2 md:rounded-xl md:border md:border-line md:p-3"
-        >
-          <input type="hidden" name="id" value={transaction.id} />
-          <input type="hidden" name="type" value={type} />
-          <input type="hidden" name="categoryId" value={activeCategoryId ?? ""} />
-
-          <div className="grid grid-cols-2 gap-1 rounded-lg border border-line bg-app-bg p-1">
-            {(["EXPENSE", "INCOME"] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={type === option}
-                onClick={() => changeType(option)}
-                className={`rounded-lg py-1.5 text-sm font-medium transition-colors duration-150 ${
-                  type === option ? "bg-brand text-white" : "text-muted"
-                }`}
-              >
-                {option === "EXPENSE" ? "Pengeluaran" : "Pemasukan"}
-              </button>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="text-xs text-muted">
-              Nominal
-              <input
-                name="amount"
-                value={amount}
-                onChange={(event) => setAmount(event.target.value.replace(/\D/g, ""))}
-                inputMode="numeric"
-                required
-                className="mt-1 w-full rounded-lg border border-line bg-app-bg px-3 py-2 text-sm tabular-nums text-ink outline-none focus:border-brand-strong"
-              />
-            </label>
-            <label className="text-xs text-muted">
-              Kategori
-              <select
-                value={activeCategoryId ?? ""}
-                onChange={(event) => setCategoryId(Number(event.target.value))}
-                className="mt-1 w-full rounded-lg border border-line bg-app-bg px-3 py-2 text-sm text-ink outline-none focus:border-brand-strong"
-              >
-                {visibleCategories.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="text-xs text-muted">
-              Tanggal
-              <input
-                name="date"
-                type="date"
-                value={date}
-                onChange={(event) => setDate(event.target.value)}
-                required
-                className="mt-1 w-full rounded-lg border border-line bg-app-bg px-3 py-2 text-sm text-ink outline-none focus:border-brand-strong"
-              />
-            </label>
-            <label className="text-xs text-muted">
-              Catatan
-              <input
-                name="note"
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-                maxLength={255}
-                placeholder="Opsional"
-                className="mt-1 w-full rounded-lg border border-line bg-app-bg px-3 py-2 text-sm text-ink outline-none placeholder:text-muted/60 focus:border-brand-strong"
-              />
-            </label>
-          </div>
-
-          {state.status === "error" && (
-            <p className="rounded-lg border border-expense/30 bg-expense-soft px-3 py-2 text-xs text-expense">
-              {state.message}
-            </p>
-          )}
-
-          <div className="flex items-center justify-between gap-2 md:justify-end">
-            <button
-              type="submit"
-              formAction={deleteTransactionAction}
-              formNoValidate
-              onClick={(event) => {
-                if (!window.confirm("Hapus transaksi ini?")) event.preventDefault();
-              }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-expense/30 px-3 py-2 text-sm font-medium text-expense transition-colors duration-150 hover:bg-expense-soft md:hidden"
-            >
-              <Trash2 className="h-4 w-4" />
-              Hapus
-            </button>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="rounded-lg border border-line px-3 py-2 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                disabled={pending || !activeCategoryId || Number(amount) <= 0}
-                className="rounded-lg bg-brand px-3 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-brand-strong disabled:cursor-not-allowed disabled:bg-line"
-              >
-                Simpan perubahan
-              </button>
-            </div>
-          </div>
-          <input type="hidden" name="month" value={month} />
-        </form>
-      )}
+      <TransactionDetailDialog
+        open={open}
+        mode={mode}
+        onModeChange={setMode}
+        transaction={transaction}
+        categories={categories}
+        month={month}
+        onClose={() => setOpen(false)}
+      />
     </div>
   );
 }
