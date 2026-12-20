@@ -54,7 +54,7 @@ export default function EditTransactionRow({
             color: transaction.colorHex,
           }}
         >
-          <CategoryIcon name={transaction.iconName} />
+          <CategoryIcon name={transaction.iconName} className="h-[22px] w-[22px]" />
         </div>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium text-ink">

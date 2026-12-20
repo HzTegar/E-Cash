@@ -53,5 +53,5 @@ export default function CategoryIcon({
   className?: string;
 }) {
   const Icon = icons[name] ?? Package;
-  return <Icon className={className} strokeWidth={1.75} aria-hidden="true" />;
+  return <Icon className={className} strokeWidth={2} aria-hidden="true" />;
 }

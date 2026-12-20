@@ -1,4 +1,4 @@
-export function currentMonth(): string {
+﻿export function currentMonth(): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Jakarta",
     year: "numeric",
@@ -41,4 +41,15 @@ export function formatMonthLabel(month: string): string {
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(`${month}-01T00:00:00Z`));
+}
+
+export function formatMonthName(month: string): string {
+  return new Intl.DateTimeFormat("id-ID", {
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(`${month}-01T00:00:00Z`));
+}
+
+export function monthYear(month: string): number {
+  return Number(month.slice(0, 4));
 }

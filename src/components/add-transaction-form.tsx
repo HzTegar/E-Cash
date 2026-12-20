@@ -1,8 +1,15 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useActionState, useRef, useState, useTransition, type FormEvent } from "react";
+import {
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type FormEvent,
+} from "react";
 import { createCategoryAction, createTransactionAction } from "@/app/actions";
 import { initialActionState } from "@/lib/action-state";
 import type { Category, TransactionType } from "@/lib/ecash";
@@ -32,9 +39,7 @@ export default function AddTransactionForm({
 }) {
   const router = useRouter();
   const [type, setType] = useState<TransactionType>("EXPENSE");
-  const [selectedId, setSelectedId] = useState<number | null>(
-    () => categories.find((category) => category.type === "EXPENSE")?.id ?? null,
-  );
+  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(today);
   const [note, setNote] = useState("");
@@ -47,16 +52,31 @@ export default function AddTransactionForm({
   const [categoryPending, startCategoryTransition] = useTransition();
   const [categoryError, setCategoryError] = useState("");
   const categoryFormRef = useRef<HTMLFormElement>(null);
+  const noteInputRef = useRef<HTMLInputElement>(null);
+  const prevCategoryIdRef = useRef<number | null>(null);
 
   const visibleCategories = categories.filter((category) => category.type === type);
   const activeCategory =
-    visibleCategories.find((category) => category.id === selectedId) ?? visibleCategories[0];
+    visibleCategories.find((category) => category.id === selectedId) ?? null;
   const activeCategoryId = activeCategory?.id ?? null;
+
+  useEffect(() => {
+    if (activeCategoryId !== null && prevCategoryIdRef.current === null) {
+      noteInputRef.current?.focus();
+    }
+    prevCategoryIdRef.current = activeCategoryId;
+  }, [activeCategoryId]);
 
   function changeType(next: TransactionType) {
     setType(next);
-    setSelectedId(categories.find((category) => category.type === next)?.id ?? null);
+    setSelectedId(null);
+    setNote("");
+    setAmount("");
     if (next !== "EXPENSE") setShowCategoryForm(false);
+  }
+
+  function handleCategorySelect(categoryId: number) {
+    setSelectedId(categoryId);
   }
 
   function handleCategorySubmit(event: FormEvent<HTMLFormElement>) {
@@ -81,13 +101,11 @@ export default function AddTransactionForm({
 
   return (
     <div className="space-y-5">
-      <form id="transaction-form" action={transactionAction} className="space-y-5">
-        <input type="hidden" name="type" value={type} />
-        <input type="hidden" name="categoryId" value={activeCategoryId ?? ""} />
-
       <section className="rounded-xl border border-line bg-surface p-4">
-        <h2 className="mb-3 text-xs font-normal text-muted">Tipe transaksi</h2>
-        <div className="grid grid-cols-2 gap-1 rounded-lg border border-line bg-app-bg p-1">
+        <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted">
+          Tipe transaksi
+        </p>
+        <div className="mt-3 grid grid-cols-2 gap-1 rounded-lg border border-line bg-app-bg p-1">
           {(["EXPENSE", "INCOME"] as const).map((option) => {
             const active = type === option;
             return (
@@ -108,56 +126,27 @@ export default function AddTransactionForm({
       </section>
 
       <section className="rounded-xl border border-line bg-surface p-4">
-        <label htmlFor="amount" className="text-xs font-normal text-muted">
-          Nominal Rupiah
-        </label>
-        <div className="mt-2 flex items-center rounded-lg border border-line bg-app-bg focus-within:border-brand-strong">
-          <span className="px-3 text-sm font-medium text-muted">Rp</span>
-          <input
-            id="amount"
-            name="amount"
-            value={amount}
-            onChange={(event) => setAmount(event.target.value.replace(/\D/g, ""))}
-            inputMode="numeric"
-            pattern="[0-9]*"
-            autoComplete="off"
-            placeholder="0"
-            required
-            className="w-full bg-transparent py-2.5 pr-3 text-right text-sm font-semibold tabular-nums text-ink outline-none placeholder:font-normal placeholder:text-muted/60"
-          />
+        <div className="mb-3 flex items-baseline justify-between gap-3">
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted">
+            Pilih kategori
+          </p>
+          <p className="text-xs text-muted">
+            {activeCategory ? (
+              <span className="text-ink">
+                Dipilih: <span className="font-medium">{activeCategory.name}</span>
+              </span>
+            ) : (
+              "Ketuk satu ikon"
+            )}
+          </p>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label htmlFor="date" className="text-xs font-normal text-muted">
-            Tanggal
-            <input
-              id="date"
-              name="date"
-              type="date"
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-              required
-              className="mt-2 w-full rounded-lg border border-line bg-app-bg px-3 py-2 text-sm text-ink outline-none focus:border-brand-strong"
-            />
-          </label>
-          <label htmlFor="note" className="text-xs font-normal text-muted">
-            Catatan
-            <input
-              id="note"
-              name="note"
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              maxLength={255}
-              placeholder="Opsional"
-              className="mt-2 w-full rounded-lg border border-line bg-app-bg px-3 py-2 text-sm text-ink outline-none placeholder:text-muted/60 focus:border-brand-strong"
-            />
-          </label>
-        </div>
-      </section>
-      </form>
+        {visibleCategories.length === 0 && type === "INCOME" && (
+          <p className="mb-3 rounded-lg border border-line bg-app-bg px-3 py-2 text-sm text-muted">
+            Belum ada kategori pemasukan.
+          </p>
+        )}
 
-      <section className="rounded-xl border border-line bg-surface p-4">
-        <h2 className="mb-3 text-xs font-normal text-muted">Kategori</h2>
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
           {visibleCategories.map((category) => {
             const selected = category.id === activeCategoryId;
@@ -166,21 +155,21 @@ export default function AddTransactionForm({
                 key={category.id}
                 type="button"
                 aria-pressed={selected}
-                onClick={() => setSelectedId(category.id)}
-                className={`flex min-h-[84px] flex-col items-center justify-center gap-2 rounded-xl border p-2 text-xs font-medium transition-colors duration-150 ${
+                onClick={() => handleCategorySelect(category.id)}
+                className={`flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-xl border p-2 text-xs font-medium transition-colors duration-150 ${
                   selected
                     ? "border-brand bg-brand-soft text-brand-strong"
                     : "border-line bg-surface text-muted hover:border-brand hover:text-ink"
                 }`}
               >
                 <span
-                  className="flex h-8 w-8 items-center justify-center rounded-lg"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg"
                   style={{
                     backgroundColor: `${category.colorHex}1A`,
                     color: category.colorHex,
                   }}
                 >
-                  <CategoryIcon name={category.iconName} className="h-4 w-4" />
+                  <CategoryIcon name={category.iconName} className="h-[18px] w-[18px]" />
                 </span>
                 <span className="w-full truncate text-center">{category.name}</span>
               </button>
@@ -257,14 +246,84 @@ export default function AddTransactionForm({
               <button
                 type="button"
                 onClick={() => setShowCategoryForm(true)}
-                className="flex min-h-[84px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-brand bg-brand-soft/30 p-2 text-xs font-medium text-brand-strong transition-colors duration-150 hover:bg-brand-soft"
+                className="flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-brand bg-brand-soft/30 p-2 text-xs font-medium text-brand-strong transition-colors duration-150 hover:bg-brand-soft"
               >
-                <CategoryIcon name="Plus" className="h-5 w-5" />
+                <CategoryIcon name="Plus" className="h-[22px] w-[22px]" />
                 Tambah Kategori
               </button>
             ))}
         </div>
       </section>
+
+      <form id="transaction-form" action={transactionAction} className=
+       "space-y-5">
+        <input type="hidden" name="type" value={type} />
+        <input type="hidden" name="categoryId" value={activeCategoryId ?? ""} />
+
+        {!activeCategory ? (
+          <div>
+          </div>
+        ) : (
+          <section className="rounded-xl border border-line bg-surface p-4">
+            <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted">
+              Detail transaksi
+            </p>
+
+            <label htmlFor="note" className="mt-3 block text-xs font-normal text-muted">
+              Catatan
+              <input
+                ref={noteInputRef}
+                id="note"
+                name="note"
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                maxLength={255}
+                placeholder={
+                  type === "EXPENSE" ? "Contoh: makan siang" : "Contoh: uang saku"
+                }
+                className="mt-2 w-full rounded-lg border border-line bg-app-bg px-3 py-2.5 text-sm text-ink outline-none placeholder:text-muted/60 focus:border-brand-strong"
+              />
+            </label>
+
+            <label htmlFor="amount" className="mt-4 block text-xs font-normal text-muted">
+              Nominal Rupiah
+              <div className="mt-2 flex items-center rounded-lg border border-line bg-app-bg focus-within:border-brand-strong">
+                <span className="px-3 text-sm font-medium text-muted">Rp</span>
+                <input
+                  id="amount"
+                  name="amount"
+                  type="text"
+                  value={amount}
+                  onChange={(event) => setAmount(event.target.value.replace(/\D/g, ""))}
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete="off"
+                  enterKeyHint="done"
+                  placeholder="0"
+                  required
+                  className="w-full bg-transparent py-2.5 pr-3 text-right text-sm font-semibold tabular-nums text-ink outline-none placeholder:font-normal placeholder:text-muted/60"
+                />
+              </div>
+              <span className="mt-1.5 block text-[11px] text-muted">
+                Angka saja, tanpa titik atau koma.
+              </span>
+            </label>
+
+            <label htmlFor="date" className="mt-4 block text-xs font-normal text-muted">
+              Tanggal
+              <input
+                id="date"
+                name="date"
+                type="date"
+                value={date}
+                onChange={(event) => setDate(event.target.value)}
+                required
+                className="mt-2 w-full rounded-lg border border-line bg-app-bg px-3 py-2.5 text-sm text-ink outline-none focus:border-brand-strong"
+              />
+            </label>
+          </section>
+        )}
+      </form>
 
       {transactionState.status === "error" && (
         <p className="rounded-lg border border-expense/30 bg-expense-soft px-3 py-2 text-sm text-expense">

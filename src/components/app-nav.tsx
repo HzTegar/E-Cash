@@ -1,13 +1,14 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Clock, PieChart, Plus, type LucideIcon } from "lucide-react";
+import { Clock, PieChart, Plus, FileText, type LucideIcon } from "lucide-react";
 
 const items: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/riwayat", label: "Riwayat", icon: Clock },
   { href: "/tambah", label: "Tambahkan", icon: Plus },
   { href: "/grafik", label: "Grafik", icon: PieChart },
+  { href: "/laporan", label: "Laporan", icon: FileText },
 ];
 
 function isActive(pathname: string, href: string) {
@@ -52,7 +53,7 @@ export default function AppNav() {
         aria-label="Navigasi utama"
         className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface md:hidden"
       >
-        <div className="mx-auto grid max-w-2xl grid-cols-3">
+        <div className="mx-auto grid max-w-2xl grid-cols-4">
           {items.map((item) => {
             const active = isActive(pathname, item.href);
             const Icon = item.icon;

@@ -1,4 +1,4 @@
-import type { ExecuteValues } from "mysql2/promise";
+﻿import type { ExecuteValues } from "mysql2/promise";
 import { connection } from "next/server";
 import { db } from "./db";
 import { getMonthRange } from "./month";
@@ -26,6 +26,19 @@ export type Transaction = {
   date: string;
 };
 
+export type AllTimeTotals = {
+  income: number;
+  expense: number;
+  balance: number;
+};
+
+export type MonthlySummary = {
+  month: string; // YYYY-MM
+  income: number;
+  expense: number;
+  balance: number; // income - expense for that month
+};
+
 type CategoryRow = {
   id: number;
   name: string;
@@ -45,6 +58,17 @@ type TransactionRow = {
   category_name: string;
   icon_name: string;
   color_hex: string;
+};
+
+type TotalsRow = {
+  income: string | number | null;
+  expense: string | number | null;
+};
+
+type MonthlyRow = {
+  month: string;
+  income: string | number | null;
+  expense: string | number | null;
 };
 
 async function queryRows<T>(sql: string, params: ExecuteValues[] = []): Promise<T> {
@@ -103,4 +127,40 @@ export async function getTodayInJakarta(): Promise<string> {
     month: "2-digit",
     day: "2-digit",
   }).format(new Date());
+}
+
+export async function getAllTimeTotals(): Promise<AllTimeTotals> {
+  const rows = await queryRows<TotalsRow[]>(
+    `SELECT
+       COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE 0 END), 0) AS income,
+       COALESCE(SUM(CASE WHEN type = 'EXPENSE' THEN amount ELSE 0 END), 0) AS expense
+     FROM transactions`,
+  );
+  const row = rows[0] ?? { income: 0, expense: 0 };
+  const income = Number(row.income ?? 0);
+  const expense = Number(row.expense ?? 0);
+  return { income, expense, balance: income - expense };
+}
+
+export async function getMonthlySummary(): Promise<MonthlySummary[]> {
+  const rows = await queryRows<MonthlyRow[]>(
+    `SELECT
+       DATE_FORMAT(transaction_date, '%Y-%m') AS month,
+       COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE 0 END), 0) AS income,
+       COALESCE(SUM(CASE WHEN type = 'EXPENSE' THEN amount ELSE 0 END), 0) AS expense
+     FROM transactions
+     GROUP BY DATE_FORMAT(transaction_date, '%Y-%m')
+     ORDER BY month DESC`,
+  );
+
+  return rows.map((row) => {
+    const income = Number(row.income ?? 0);
+    const expense = Number(row.expense ?? 0);
+    return {
+      month: row.month,
+      income,
+      expense,
+      balance: income - expense,
+    };
+  });
 }
