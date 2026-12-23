@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
 import CategoryIcon from "./category-icon";
 import type { BreakdownItem } from "@/lib/format";
@@ -10,6 +11,8 @@ type Props = {
   items: BreakdownItem[];
   label: string;
   emptyLabel: string;
+  month: string;
+  type: "EXPENSE" | "INCOME";
 };
 
 type LegendEntry = {
@@ -64,7 +67,11 @@ function buildLegendEntries(items: BreakdownItem[]): LegendEntry[] {
   ];
 }
 
-export default function DonutChart({ total, items, label, emptyLabel }: Props) {
+function detailHref(month: string, type: "EXPENSE" | "INCOME", categoryId: number) {
+  return `/grafik/kategori?month=${month}&type=${type}&categoryId=${categoryId}`;
+}
+
+export default function DonutChart({ total, items, label, emptyLabel, month, type }: Props) {
   const isIncome = label === "Pemasukan";
   const tone = isIncome ? "var(--color-income)" : "var(--color-expense)";
   const ring = isIncome ? "border-income/20" : "border-expense/20";
@@ -132,38 +139,60 @@ export default function DonutChart({ total, items, label, emptyLabel }: Props) {
             <>
               {/* Mobile Legend (ring dots, top 4 + Lainnya) */}
               <ul className="space-y-2.5 md:hidden">
-                {legendEntries.map((entry) => (
-                  <li key={entry.key} className="flex items-center gap-2">
-                    <span
-                      className="h-3 w-3 shrink-0 rounded-full border-[3px]"
-                      style={{ borderColor: entry.colorHex }}
-                      aria-hidden="true"
-                    />
-                    <span className="min-w-0 flex-1 truncate text-xs font-medium text-ink">
-                      {entry.name}
-                    </span>
-                    <span className="shrink-0 text-xs tabular-nums text-ink">
-                      {formatPercentId(entry.percent)}
-                    </span>
-                  </li>
-                ))}
+                {legendEntries.map((entry) => {
+                  const isLink = entry.key !== "lainnya";
+                  const content = (
+                    <>
+                      <span
+                        className="h-3 w-3 shrink-0 rounded-full border-[3px]"
+                        style={{ borderColor: entry.colorHex }}
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0 flex-1 truncate text-xs font-medium text-ink">
+                        {entry.name}
+                      </span>
+                      <span className="shrink-0 text-xs tabular-nums text-ink">
+                        {formatPercentId(entry.percent)}
+                      </span>
+                    </>
+                  );
+                  return (
+                    <li key={entry.key}>
+                      {isLink ? (
+                        <Link
+                          href={detailHref(month, type, Number(entry.key))}
+                          className="flex items-center gap-2 rounded-md -mx-1 px-1 py-0.5 transition-colors hover:bg-app-bg"
+                        >
+                          {content}
+                        </Link>
+                      ) : (
+                        <div className="flex items-center gap-2">{content}</div>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
 
               {/* Desktop Legend */}
               <ul className="hidden space-y-2.5 md:block">
                 {items.map((item) => (
-                  <li key={item.categoryId} className="flex items-center gap-2">
-                    <span
-                      className="h-3 w-3 shrink-0 rounded-full"
-                      style={{ backgroundColor: item.colorHex }}
-                      aria-hidden="true"
-                    />
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">
-                      {item.categoryName}
-                    </span>
-                    <span className="shrink-0 text-sm font-semibold tabular-nums text-muted">
-                      {item.percent.toFixed(0)}%
-                    </span>
+                  <li key={item.categoryId}>
+                    <Link
+                      href={detailHref(month, type, item.categoryId)}
+                      className="flex items-center gap-2 rounded-md -mx-1 px-1 py-0.5 transition-colors hover:bg-app-bg"
+                    >
+                      <span
+                        className="h-3 w-3 shrink-0 rounded-full"
+                        style={{ backgroundColor: item.colorHex }}
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">
+                        {item.categoryName}
+                      </span>
+                      <span className="shrink-0 text-sm font-semibold tabular-nums text-muted">
+                        {item.percent.toFixed(0)}%
+                      </span>
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -188,78 +217,88 @@ export default function DonutChart({ total, items, label, emptyLabel }: Props) {
             {/* Mobile List matching reference layout */}
             <ul className="divide-y divide-line-soft md:hidden">
               {items.map((item) => (
-                <li key={item.categoryId} className="flex items-center gap-3 px-4 py-3.5">
-                  <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-                    style={{
-                      backgroundColor: `${item.colorHex}1A`,
-                      color: item.colorHex,
-                    }}
-                    aria-hidden="true"
+                <li key={item.categoryId}>
+                  <Link
+                    href={detailHref(month, type, item.categoryId)}
+                    className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-app-bg/60 active:bg-app-bg"
                   >
-                    <CategoryIcon name={item.iconName} className="h-5 w-5" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="truncate text-sm font-medium text-ink">
-                        {item.categoryName}
-                      </p>
-                      <span className="shrink-0 text-sm font-medium tabular-nums text-ink">
-                        {formatAmount(item.amount)}
-                      </span>
+                    <span
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                      style={{
+                        backgroundColor: `${item.colorHex}1A`,
+                        color: item.colorHex,
+                      }}
+                      aria-hidden="true"
+                    >
+                      <CategoryIcon name={item.iconName} className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="truncate text-sm font-medium text-ink">
+                          {item.categoryName}
+                        </p>
+                        <span className="shrink-0 text-sm font-medium tabular-nums text-ink">
+                          {formatAmount(item.amount)}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 flex items-center gap-2">
+                        <div
+                          className="h-2 shrink-0 rounded-full"
+                          style={{
+                            width: `${Math.min(Math.max(item.percent, 4), 80)}%`,
+                            backgroundColor: item.colorHex,
+                          }}
+                        />
+                        <span className="shrink-0 text-[11px] tabular-nums text-muted">
+                          {formatPercentId(item.percent)}
+                        </span>
+                      </div>
                     </div>
-                    <div className="mt-1.5 flex items-center gap-2">
-                      <div
-                        className="h-2 shrink-0 rounded-full"
-                        style={{
-                          width: `${Math.min(Math.max(item.percent, 4), 80)}%`,
-                          backgroundColor: item.colorHex,
-                        }}
-                      />
-                      <span className="shrink-0 text-[11px] tabular-nums text-muted">
-                        {formatPercentId(item.percent)}
-                      </span>
-                    </div>
-                  </div>
+                  </Link>
                 </li>
               ))}
             </ul>
 
             {/* Desktop List */}
-            <ul className="hidden space-y-3 md:block">
+            <ul className="hidden space-y-2 md:block">
               {items.map((item) => (
-                <li key={item.categoryId} className="flex items-start gap-3">
-                  <span
-                    className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
-                    style={{
-                      backgroundColor: `${item.colorHex}1A`,
-                      color: item.colorHex,
-                    }}
-                    aria-hidden="true"
+                <li key={item.categoryId}>
+                  <Link
+                    href={detailHref(month, type, item.categoryId)}
+                    className="flex items-start gap-3 rounded-lg p-2 -m-2 transition-colors hover:bg-app-bg"
                   >
-                    <CategoryIcon name={item.iconName} className="h-[18px] w-[18px]" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-ink">
-                          {item.categoryName}
-                        </p>
-                        <p className="mt-0.5 text-xs tabular-nums text-muted">
-                          {formatRupiah(item.amount)}
-                        </p>
+                    <span
+                      className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
+                      style={{
+                        backgroundColor: `${item.colorHex}1A`,
+                        color: item.colorHex,
+                      }}
+                      aria-hidden="true"
+                    >
+                      <CategoryIcon name={item.iconName} className="h-[18px] w-[18px]" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-ink">
+                            {item.categoryName}
+                          </p>
+                          <p className="mt-0.5 text-xs tabular-nums text-muted">
+                            {formatRupiah(item.amount)}
+                          </p>
+                        </div>
+                        <span className="shrink-0 rounded-md bg-app-bg px-2 py-1 text-xs font-semibold tabular-nums text-ink">
+                          {item.percent.toFixed(0)}%
+                        </span>
                       </div>
-                      <span className="shrink-0 rounded-md bg-app-bg px-2 py-1 text-xs font-semibold tabular-nums text-ink">
-                        {item.percent.toFixed(0)}%
-                      </span>
+                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-sm bg-brand-soft/70">
+                        <div
+                          className="h-full rounded-sm"
+                          style={{ width: `${item.percent}%`, backgroundColor: item.colorHex }}
+                        />
+                      </div>
                     </div>
-                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-sm bg-brand-soft/70">
-                      <div
-                        className="h-full rounded-sm"
-                        style={{ width: `${item.percent}%`, backgroundColor: item.colorHex }}
-                      />
-                    </div>
-                  </div>
+                  </Link>
                 </li>
               ))}
             </ul>

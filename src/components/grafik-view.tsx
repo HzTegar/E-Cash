@@ -246,6 +246,8 @@ export default function GrafikView({
             ? "Belum ada pengeluaran tercatat di bulan ini."
             : "Belum ada pemasukan tercatat di bulan ini."
         }
+        month={month}
+        type={view}
       />
     </div>
   );
