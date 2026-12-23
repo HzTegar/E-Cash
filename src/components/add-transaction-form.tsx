@@ -2,72 +2,17 @@
 
 import { Calendar, Check, Delete } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   useActionState,
   useEffect,
   useRef,
   useState,
-  useTransition,
-  type FormEvent,
 } from "react";
-import { createCategoryAction, createTransactionAction, updateTransactionAction } from "@/app/actions";
+import { createTransactionAction, updateTransactionAction } from "@/app/actions";
 import { initialActionState } from "@/lib/action-state";
 import type { Category, Transaction, TransactionType } from "@/lib/ecash";
 import { formatAmount, formatShortDate } from "@/lib/format";
 import CategoryIcon from "./category-icon";
-
-const iconOptions = [
-  "ShoppingBag",
-  "Utensils",
-  "CupSoda",
-  "Bus",
-  "HeartPulse",
-  "Gift",
-  "Wallet",
-  "Coins",
-  "Package",
-  "Plus",
-];
-
-const palette = [
-  "#0E7490",
-  "#059669",
-  "#2563EB",
-  "#7C3AED",
-  "#DC2626",
-  "#D97706",
-  "#0891B2",
-  "#16A34A",
-  "#EA580C",
-  "#4F46E5",
-  "#BE185D",
-  "#65A30D",
-  "#9333EA",
-  "#0284C7",
-  "#CA8A04",
-  "#475569",
-];
-
-function pickAvailableColor(used: Set<string>, preferred?: string): string {
-  const pref = preferred?.toUpperCase();
-  if (pref && !used.has(pref)) return pref;
-  for (const c of palette) {
-    if (!used.has(c.toUpperCase())) return c;
-  }
-  for (let i = 0; i < 360; i += 23) {
-    const h = i / 360;
-    const sVal = 0.65;
-    const lVal = 0.45;
-    const k = (n: number) => (n + h * 12) % 12;
-    const a = sVal * Math.min(lVal, 1 - lVal);
-    const f = (n: number) => lVal - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
-    const toHex = (x: number) => Math.round(x * 255).toString(16).padStart(2, "0").toUpperCase();
-    const hex = "#" + toHex(f(0)) + toHex(f(8)) + toHex(f(4));
-    if (!used.has(hex)) return hex;
-  }
-  return palette[0];
-}
 
 function evaluateExpression(raw: string): number {
   const cleaned = raw.replace(/[+-]+$/, "");
@@ -99,9 +44,13 @@ export default function AddTransactionForm({
   transaction,
   returnMonth,
 }: Props) {
-  const router = useRouter();
   const isEdit = Boolean(transaction);
-  const backHref = `/riwayat?month=${returnMonth ?? (transaction ? transaction.date.slice(0, 7) : today.slice(0, 7))}`;
+  const monthValue = returnMonth ?? (transaction ? transaction.date.slice(0, 7) : today.slice(0, 7));
+  const backHref = `/riwayat?month=${monthValue}`;
+  const currentTambahHref =
+    isEdit && transaction
+      ? `/tambah?edit=${transaction.id}&month=${monthValue}`
+      : `/tambah?month=${monthValue}`;
 
   const [type, setType] = useState<TransactionType>(transaction?.type ?? "EXPENSE");
   const [selectedId, setSelectedId] = useState<number | null>(transaction?.categoryId ?? null);
@@ -109,16 +58,11 @@ export default function AddTransactionForm({
   const [expression, setExpression] = useState(transaction ? String(transaction.amount) : "");
   const [date, setDate] = useState(transaction?.date ?? today);
   const [note, setNote] = useState(transaction?.note ?? "");
-  const [showCategoryForm, setShowCategoryForm] = useState(false);
-  const [newCategoryColor, setNewCategoryColor] = useState(palette[0]);
 
   const [transactionState, transactionAction, transactionPending] = useActionState(
     isEdit ? updateTransactionAction : createTransactionAction,
     initialActionState,
   );
-  const [categoryPending, startCategoryTransition] = useTransition();
-  const [categoryError, setCategoryError] = useState("");
-  const categoryFormRef = useRef<HTMLFormElement>(null);
   const noteInputRef = useRef<HTMLInputElement>(null);
   const prevCategoryIdRef = useRef<number | null>(null);
 
@@ -126,6 +70,7 @@ export default function AddTransactionForm({
   const activeCategory =
     visibleCategories.find((category) => category.id === selectedId) ?? null;
   const activeCategoryId = activeCategory?.id ?? null;
+  const addCategoryHref = `/tambah/kategori?type=${type}&month=${monthValue}&returnTo=${encodeURIComponent(currentTambahHref)}`;
 
   useEffect(() => {
     if (
@@ -144,7 +89,6 @@ export default function AddTransactionForm({
     setNote("");
     setAmount("");
     setExpression("");
-    if (next !== "EXPENSE") setShowCategoryForm(false);
   }
 
   function handleCategorySelect(categoryId: number) {
@@ -173,31 +117,6 @@ export default function AddTransactionForm({
     const digits = value.replace(/\D/g, "");
     setAmount(digits);
     setExpression(digits);
-  }
-
-  function openCategoryForm() {
-    const used = new Set(
-      categories.filter((c) => c.type === "EXPENSE").map((c) => c.colorHex.toUpperCase()),
-    );
-    setNewCategoryColor(pickAvailableColor(used));
-    setShowCategoryForm(true);
-  }
-
-  function handleCategorySubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    setCategoryError("");
-
-    startCategoryTransition(async () => {
-      const result = await createCategoryAction(initialActionState, formData);
-      if (result.status === "success") {
-        categoryFormRef.current?.reset();
-        setShowCategoryForm(false);
-        router.refresh();
-      } else if (result.status === "error") {
-        setCategoryError(result.message);
-      }
-    });
   }
 
   const computedAmount = Number(amount);
@@ -286,10 +205,9 @@ export default function AddTransactionForm({
               );
             })}
 
-            {type === "EXPENSE" && !showCategoryForm && (
-              <button
-                type="button"
-                onClick={openCategoryForm}
+            {!isEdit && (
+              <Link
+                href={addCategoryHref}
                 className="flex flex-col items-center gap-2 text-center"
               >
                 <span className="flex h-14 w-14 items-center justify-center rounded-full bg-app-bg text-ink/80 transition-colors duration-150 hover:bg-brand-soft">
@@ -298,83 +216,9 @@ export default function AddTransactionForm({
                 <span className="w-full truncate text-xs font-medium text-ink">
                   Tambah
                 </span>
-              </button>
+              </Link>
             )}
           </div>
-
-          {type === "EXPENSE" && showCategoryForm && (
-            <form
-              onSubmit={handleCategorySubmit}
-              className="mt-5 space-y-3 rounded-xl border border-dashed border-brand bg-brand-soft/40 p-3"
-            >
-              <input type="hidden" name="type" value="EXPENSE" />
-              <label className="block text-xs text-muted">
-                Nama kategori
-                <input
-                  name="name"
-                  required
-                  maxLength={100}
-                  placeholder="Mis. Sekolah"
-                  className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none placeholder:text-muted/60 focus:border-brand-strong"
-                />
-              </label>
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block text-xs text-muted">
-                  Ikon
-                  <select
-                    name="iconName"
-                    defaultValue="Package"
-                    className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-brand-strong"
-                  >
-                    {iconOptions.map((icon) => (
-                      <option key={icon} value={icon}>
-                        {icon}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="block text-xs text-muted">
-                  Warna
-                  <div className="mt-1 flex items-center gap-2">
-                    <span
-                      className="h-9 w-9 shrink-0 rounded-lg border border-line"
-                      style={{ backgroundColor: newCategoryColor }}
-                      aria-hidden="true"
-                    />
-                    <select
-                      name="colorHex"
-                      value={newCategoryColor}
-                      onChange={(e) => setNewCategoryColor(e.target.value)}
-                      className="w-full rounded-lg border border-line bg-surface px-2 py-2 text-xs text-ink outline-none focus:border-brand-strong"
-                    >
-                      {palette.map((color) => (
-                        <option key={color} value={color}>
-                          {color}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </label>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="submit"
-                  disabled={categoryPending}
-                  className="rounded-lg bg-brand px-3 py-2 text-sm font-medium text-ink transition-colors duration-150 hover:bg-brand-strong hover:text-white disabled:cursor-not-allowed disabled:bg-line"
-                >
-                  Simpan
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowCategoryForm(false)}
-                  className="rounded-lg border border-line px-3 py-2 text-sm font-medium text-muted hover:text-ink"
-                >
-                  Batal
-                </button>
-              </div>
-              {categoryError && <p className="text-xs text-expense">{categoryError}</p>}
-            </form>
-          )}
         </div>
 
         {/* Bottom-docked Numpad Sheet (shown after selecting a category) */}
@@ -604,103 +448,15 @@ export default function AddTransactionForm({
               );
             })}
 
-            {type === "EXPENSE" &&
-              (showCategoryForm ? (
-                <form
-                  ref={categoryFormRef}
-                  onSubmit={handleCategorySubmit}
-                  className="col-span-4 space-y-3 rounded-xl border border-dashed border-brand bg-brand-soft/40 p-3"
-                >
-                  <input type="hidden" name="type" value="EXPENSE" />
-                  <label className="block text-xs font-normal text-muted">
-                    Nama kategori
-                    <input
-                      name="name"
-                      required
-                      maxLength={100}
-                      placeholder="Mis. Sekolah"
-                      className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none placeholder:text-muted/60 focus:border-brand-strong"
-                    />
-                  </label>
-                  <div className="grid grid-cols-2 gap-3">
-                    <label className="block text-xs font-normal text-muted">
-                      Ikon
-                      <select
-                        name="iconName"
-                        defaultValue="Package"
-                        className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-brand-strong"
-                      >
-                        {iconOptions.map((icon) => (
-                          <option key={icon} value={icon}>
-                            {icon}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="block text-xs font-normal text-muted">
-                      Warna
-                      <div className="mt-1 flex items-center gap-2">
-                        <span
-                          className="h-9 w-9 shrink-0 rounded-lg border border-line"
-                          style={{ backgroundColor: newCategoryColor }}
-                          aria-hidden="true"
-                        />
-                        <select
-                          name="colorHex"
-                          value={newCategoryColor}
-                          onChange={(e) => setNewCategoryColor(e.target.value)}
-                          className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-brand-strong"
-                        >
-                          {palette.map((color) => {
-                            const used = categories.some(
-                              (c) =>
-                                c.type === "EXPENSE" &&
-                                c.colorHex.toUpperCase() === color.toUpperCase(),
-                            );
-                            const taken =
-                              used && color.toUpperCase() !== newCategoryColor.toUpperCase();
-                            return (
-                              <option key={color} value={color}>
-                                {color}
-                                {taken ? " (sudah dipakai)" : ""}
-                              </option>
-                            );
-                          })}
-                        </select>
-                      </div>
-                      <span className="mt-1 block text-[11px] text-muted">
-                        Warna yang sudah dipakai kategori lain ditandai.
-                      </span>
-                    </label>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="submit"
-                      disabled={categoryPending}
-                      className="rounded-lg bg-brand px-3 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-brand-strong disabled:cursor-not-allowed disabled:bg-line"
-                    >
-                      Simpan kategori
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setShowCategoryForm(false)}
-                      className="rounded-lg border border-line px-3 py-2 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink"
-                    >
-                      Batal
-                    </button>
-                  </div>
-                  {categoryError && <p className="text-xs text-expense">{categoryError}</p>}
-                </form>
-              ) : (
-                <button
-                  type="button"
-                  onClick={openCategoryForm}
-                  className="flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-brand bg-brand-soft/30 p-2 text-xs font-medium text-brand-strong transition-colors duration-150 hover:bg-brand-soft"
-                >
-                  <CategoryIcon name="Plus" className="h-[22px] w-[22px]" />
-                  Tambah Kategori
-                </button>
-              ))}
+            {!isEdit && (
+              <Link
+                href={addCategoryHref}
+                className="flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-brand bg-brand-soft/30 p-2 text-xs font-medium text-brand-strong transition-colors duration-150 hover:bg-brand-soft"
+              >
+                <CategoryIcon name="Plus" className="h-[22px] w-[22px]" />
+                Tambah Kategori
+              </Link>
+            )}
           </div>
         </section>
 

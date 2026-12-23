@@ -219,15 +219,18 @@ export async function createCategoryAction(
 
   const type = parseType(formData.get("type"));
   if (!type) return fail("Pilih tipe kategori terlebih dahulu.");
-  if (type !== "EXPENSE") {
-    return fail("Kategori kustom hanya tersedia untuk pengeluaran.");
-  }
 
   const iconName = String(formData.get("iconName") ?? "Package").trim().slice(0, 50);
   const preferred = normalizeHex(String(formData.get("colorHex") ?? ""));
+  const returnToRaw = String(formData.get("returnTo") ?? "").trim();
+  const returnTo =
+    returnToRaw.startsWith("/tambah") && !returnToRaw.startsWith("//")
+      ? returnToRaw
+      : "";
 
+  let colorHex: string;
   try {
-    const colorHex = await pickDistinctColor(type, preferred);
+    colorHex = await pickDistinctColor(type, preferred);
     await db.execute(
       `INSERT INTO categories (name, type, icon_name, color_hex, is_custom)
        VALUES (?, ?, ?, ?, TRUE)`,
@@ -238,5 +241,8 @@ export async function createCategoryAction(
   }
 
   revalidateCashPaths();
+  if (returnTo) {
+    redirect(returnTo);
+  }
   return { status: "success", message: `Kategori ${name} ditambahkan.` };
 }

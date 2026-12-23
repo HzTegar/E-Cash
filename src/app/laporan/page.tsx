@@ -1,4 +1,5 @@
-﻿import { Suspense } from "react";
+﻿import { connection } from "next/server";
+import { Suspense } from "react";
 import LaporanView from "@/components/laporan-view";
 import { ErrorNotice } from "@/components/states";
 import {
@@ -23,6 +24,7 @@ type ReportData =
 
 async function loadReport(): Promise<ReportData> {
   try {
+    await connection();
     const activeMonth = currentMonth();
     const [currentMonthSummary, totals] = await Promise.all([
       getMonthSummary(activeMonth),
