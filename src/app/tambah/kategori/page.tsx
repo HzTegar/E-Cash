@@ -1,6 +1,8 @@
-import { Suspense } from "react";
+﻿import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import AddCategoryForm from "@/components/add-category-form";
 import { FormSkeleton } from "@/components/states";
+import { getCurrentUser } from "@/lib/auth";
 import { getTodayInJakarta } from "@/lib/ecash";
 import { parseMonth } from "@/lib/month";
 import type { TransactionType } from "@/lib/ecash";
@@ -41,6 +43,9 @@ function Skeleton() {
 }
 
 async function Content({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+
   const params = await searchParams;
   const type = parseType(params.type);
   const month = parseMonth(params.month) || (await getTodayInJakarta().catch(() => "")).slice(0, 7);

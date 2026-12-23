@@ -1,9 +1,22 @@
-"use server";
+﻿"use server";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { fail, type ActionState } from "@/lib/action-state";
+import {
+  createSession,
+  createUser,
+  deleteCurrentSession,
+  getUserByEmail,
+  isValidEmail,
+  isValidName,
+  isValidPassword,
+  normalizeEmail,
+  requireUser,
+  seedDefaultCategoriesForUser,
+  verifyPassword,
+} from "@/lib/auth";
 import type { TransactionType } from "@/lib/ecash";
 import { parseMonth } from "@/lib/month";
 
@@ -32,10 +45,14 @@ function normalizeHex(value: string): string | null {
   return /^#[0-9A-F]{6}$/.test(v) ? v : null;
 }
 
-async function pickDistinctColor(type: TransactionType, preferred: string | null): Promise<string> {
+async function pickDistinctColor(
+  userId: number,
+  type: TransactionType,
+  preferred: string | null,
+): Promise<string> {
   const [rows] = await db.execute(
-    "SELECT color_hex FROM categories WHERE type = ?",
-    [type],
+    "SELECT color_hex FROM categories WHERE user_id = ? AND type = ?",
+    [userId, type],
   );
   const used = new Set(
     (rows as Array<{ color_hex: string }>).map((r) => r.color_hex.toUpperCase()),
@@ -111,12 +128,13 @@ function parseTransaction(
 }
 
 async function categoryMatchesType(
+  userId: number,
   categoryId: number,
   type: TransactionType,
 ): Promise<boolean> {
   const [rows] = await db.execute(
-    "SELECT id, type FROM categories WHERE id = ? LIMIT 1",
-    [categoryId],
+    "SELECT id, type FROM categories WHERE id = ? AND user_id = ? LIMIT 1",
+    [categoryId, userId],
   );
   const categories = rows as Array<{ id: number; type: TransactionType }>;
   return categories.length > 0 && categories[0].type === type;
@@ -129,24 +147,83 @@ function revalidateCashPaths() {
   revalidatePath("/laporan");
 }
 
+export async function registerAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const name = String(formData.get("name") ?? "").trim();
+  const email = normalizeEmail(String(formData.get("email") ?? ""));
+  const password = String(formData.get("password") ?? "");
+  const confirm = String(formData.get("confirmPassword") ?? "");
+
+  if (!isValidName(name)) return fail("Nama minimal 2 karakter.");
+  if (!isValidEmail(email)) return fail("Masukkan email yang valid.");
+  if (!isValidPassword(password)) return fail("Password minimal 8 karakter.");
+  if (password !== confirm) return fail("Konfirmasi password tidak sama.");
+
+  try {
+    const existing = await getUserByEmail(email);
+    if (existing) return fail("Email ini sudah terdaftar. Silakan masuk.");
+
+    const userId = await createUser(name, email, password);
+    await seedDefaultCategoriesForUser(userId);
+    await createSession(userId);
+  } catch {
+    return fail("Pendaftaran gagal. Coba lagi.");
+  }
+
+  redirect("/riwayat");
+}
+
+export async function loginAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const email = normalizeEmail(String(formData.get("email") ?? ""));
+  const password = String(formData.get("password") ?? "");
+
+  if (!isValidEmail(email) || !password) {
+    return fail("Email atau password salah.");
+  }
+
+  try {
+    const user = await getUserByEmail(email);
+    if (!user || !verifyPassword(password, user.password_hash)) {
+      // Generic message to avoid account enumeration.
+      return fail("Email atau password salah.");
+    }
+    await createSession(user.id);
+  } catch {
+    return fail("Gagal masuk. Coba lagi.");
+  }
+
+  redirect("/riwayat");
+}
+
+export async function logoutAction(): Promise<void> {
+  await deleteCurrentSession();
+  redirect("/login");
+}
+
 export async function createTransactionAction(
   _previous: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const user = await requireUser();
   const parsed = parseTransaction(formData);
   if (!parsed.ok) return fail(parsed.message);
 
   const { type, categoryId, amount, date, note } = parsed.value;
 
   try {
-    if (!(await categoryMatchesType(categoryId, type))) {
+    if (!(await categoryMatchesType(user.id, categoryId, type))) {
       return fail("Kategori tidak ditemukan atau tidak cocok dengan tipe transaksi.");
     }
 
     await db.execute(
-      `INSERT INTO transactions (category_id, type, amount, note, transaction_date)
-       VALUES (?, ?, ?, ?, ?)`,
-      [categoryId, type, amount, note || null, date],
+      `INSERT INTO transactions (user_id, category_id, type, amount, note, transaction_date)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [user.id, categoryId, type, amount, note || null, date],
     );
   } catch {
     return fail("Transaksi gagal disimpan. Periksa koneksi database lalu coba lagi.");
@@ -160,6 +237,7 @@ export async function updateTransactionAction(
   _previous: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const user = await requireUser();
   const id = Number(formData.get("id"));
   if (!Number.isInteger(id) || id <= 0) return fail("Transaksi tidak valid.");
 
@@ -170,22 +248,22 @@ export async function updateTransactionAction(
 
   try {
     const [existing] = await db.execute(
-      "SELECT id FROM transactions WHERE id = ? LIMIT 1",
-      [id],
+      "SELECT id FROM transactions WHERE id = ? AND user_id = ? LIMIT 1",
+      [id, user.id],
     );
     if ((existing as Array<{ id: number }>).length === 0) {
       return fail("Transaksi tidak ditemukan. Muat ulang halaman lalu coba lagi.");
     }
 
-    if (!(await categoryMatchesType(categoryId, type))) {
+    if (!(await categoryMatchesType(user.id, categoryId, type))) {
       return fail("Kategori tidak ditemukan atau tidak cocok dengan tipe transaksi.");
     }
 
     await db.execute(
       `UPDATE transactions
        SET category_id = ?, type = ?, amount = ?, note = ?, transaction_date = ?
-       WHERE id = ?`,
-      [categoryId, type, amount, note || null, date, id],
+       WHERE id = ? AND user_id = ?`,
+      [categoryId, type, amount, note || null, date, id, user.id],
     );
   } catch {
     return fail("Transaksi gagal diperbarui. Periksa koneksi database lalu coba lagi.");
@@ -196,12 +274,13 @@ export async function updateTransactionAction(
 }
 
 export async function deleteTransactionAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
   const id = Number(formData.get("id"));
   const month = parseMonth(String(formData.get("month") ?? ""));
   if (!Number.isInteger(id) || id <= 0) return;
 
   try {
-    await db.execute("DELETE FROM transactions WHERE id = ?", [id]);
+    await db.execute("DELETE FROM transactions WHERE id = ? AND user_id = ?", [id, user.id]);
   } catch {
     redirect(`/riwayat?month=${month}&delete_error=1`);
   }
@@ -214,6 +293,7 @@ export async function createCategoryAction(
   _previous: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  const user = await requireUser();
   const name = String(formData.get("name") ?? "").trim().slice(0, 100);
   if (!name) return fail("Nama kategori tidak boleh kosong.");
 
@@ -230,11 +310,11 @@ export async function createCategoryAction(
 
   let colorHex: string;
   try {
-    colorHex = await pickDistinctColor(type, preferred);
+    colorHex = await pickDistinctColor(user.id, type, preferred);
     await db.execute(
-      `INSERT INTO categories (name, type, icon_name, color_hex, is_custom)
-       VALUES (?, ?, ?, ?, TRUE)`,
-      [name, type, iconName || "Package", colorHex],
+      `INSERT INTO categories (user_id, name, type, icon_name, color_hex, is_custom)
+       VALUES (?, ?, ?, ?, ?, TRUE)`,
+      [user.id, name, type, iconName || "Package", colorHex],
     );
   } catch {
     return fail("Kategori gagal ditambahkan. Periksa koneksi database lalu coba lagi.");
@@ -246,3 +326,4 @@ export async function createCategoryAction(
   }
   return { status: "success", message: `Kategori ${name} ditambahkan.` };
 }
+

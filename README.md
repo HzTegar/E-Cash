@@ -1,42 +1,60 @@
-# E-Cash
+﻿# E-Cash
 
-Aplikasi pencatatan pemasukan dan pengeluaran berbasis Next.js App Router dengan MySQL.
+Aplikasi web pencatatan keuangan pribadi (pemasukan/pengeluaran) berbasis Next.js + MySQL.
 
-## Menjalankan aplikasi
+## Fitur
 
-Pastikan MySQL berjalan dan database sudah dibuat dari `../database/schema.sql`.
+- Akun per pengguna (daftar, masuk, keluar) — data tiap pengguna terpisah.
+- Pencatatan transaksi pemasukan & pengeluaran per kategori.
+- Riwayat transaksi (filter/bulan) dan kalender.
+- Grafik ringkasan per kategori + halaman detail kategori.
+- Laporan & statistik bulanan.
+- Kategori bawaan + kategori kustom.
 
+## Menjalankan secara lokal
+
+### Prasyarat
+- Node.js (LTS) dan npm
+- MySQL/MariaDB
+
+### 1) Siapkan database
+1. Buat sebuah database MySQL kosong (nama bebas).
+2. Jalankan skrip `database/schema.sql` pada database tersebut untuk membuat tabel yang dibutuhkan.
+
+> Catatan: skema ini untuk instalasi baru (multi-user). Jangan jalankan pada database produksi yang sudah berisi data tanpa migrasi/backup.
+
+### 2) Konfigurasi environment
+Buat file `.env.local` di dalam folder aplikasi (`e-cash-init/`) berdasarkan `.env.example`, lalu isi nilai koneksi database milikmu.
+
+Variabel yang digunakan:
+- `ECASH_DB_HOST`
+- `ECASH_DB_PORT`
+- `ECASH_DB_USER`
+- `ECASH_DB_PASSWORD`
+- `ECASH_DB_NAME`
+
+### 3) Install & jalankan
 ```bash
+cd e-cash-init
 npm install
 npm run dev
 ```
+Buka `http://localhost:3000`.
 
-Buka http://localhost:3000. Halaman utama akan mengarahkan ke `/riwayat`.
+## Deploy / hosting
 
-## Konfigurasi database
+- Set environment variable di platform hosting (Vercel/dll) sesuai daftar di atas.
+- Jalankan migrasi skema (`database/schema.sql`) pada database MySQL yang dipakai produksi.
+- Pastikan aplikasi diakses lewat HTTPS agar cookie sesi terlindungi.
 
-Koneksi memakai variabel lingkungan berikut. Nilai default cocok untuk Laravel/Laragon lokal:
+## Keamanan (ringkas)
 
-| Variabel | Default |
-| --- | --- |
-| `ECASH_DB_HOST` | `127.0.0.1` |
-| `ECASH_DB_PORT` | `3306` |
-| `ECASH_DB_USER` | `root` |
-| `ECASH_DB_PASSWORD` | string kosong |
-| `ECASH_DB_NAME` | `ecash` |
+- Password disimpan sebagai hash (bukan plain text).
+- Sesi menggunakan cookie `HttpOnly` (dan `secure` di production).
+- Query data selalu dipisahkan per akun (`user_id`).
+- Jangan pernah commit file `.env*` atau kredensial database.
 
-## Halaman
+## Struktur repo
 
-- `/riwayat` — navigasi bulan, ringkasan pemasukan/pengeluaran/saldo, filter tipe, edit dan hapus transaksi.
-- `/grafik` — donut chart Recharts untuk bulan aktif, rincian kategori (ikon, warna, persentase, nominal) diurutkan terbesar.
-- `/tambah` — form transaksi dengan date picker, pilihan kategori bawaan, dan tambah kategori pengeluaran kustom.
-
-Ikon memakai Lucide React. Mutasi database memakai Server Actions App Router; skema database tidak diubah dari `database/schema.sql`.
-
-## Perintah
-
-```bash
-npm run dev    # development server
-npm run build  # production build
-npm run lint   # ESLint
-```
+- `e-cash-init/` — aplikasi Next.js
+- `database/schema.sql` — skema database (tanpa data/rahasia)
