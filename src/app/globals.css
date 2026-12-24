@@ -41,3 +41,26 @@ dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
 }
+
+/* Tab navbar aktif: naik sedikit melampaui bar dengan pantulan spring. */
+@keyframes nav-tab-lift {
+  0% {
+    transform: translateY(0);
+  }
+  70% {
+    transform: translateY(-13px);
+  }
+  100% {
+    transform: translateY(-10px);
+  }
+}
+
+.nav-tab-active {
+  animation: nav-tab-lift 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-tab-active {
+    animation: none;
+  }
+}
