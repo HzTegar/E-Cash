@@ -1,15 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import { loginAction } from "@/app/actions";
-import { initialActionState } from "@/lib/action-state";
+import { initialActionState, type ActionState } from "@/lib/action-state";
+import PasswordInput from "@/components/password-input";
 
 export default function LoginForm() {
-  const [state, action, pending] = useActionState(loginAction, initialActionState);
+  const [state, setState] = useState<ActionState>(initialActionState);
+  const [pending, startTransition] = useTransition();
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    startTransition(async () => {
+      const result = await loginAction(state, formData);
+      setState(result);
+    });
+  }
 
   return (
-    <form action={action} className="rounded-2xl border border-line bg-surface p-5 shadow-sm md:p-6">
+    <form onSubmit={onSubmit} className="rounded-2xl border border-line bg-surface p-5 shadow-sm md:p-6">
       <div className="space-y-4">
         <label className="block">
           <span className="text-xs font-medium text-muted">Email</span>
@@ -24,17 +35,12 @@ export default function LoginForm() {
           />
         </label>
 
-        <label className="block">
-          <span className="text-xs font-medium text-muted">Password</span>
-          <input
-            name="password"
-            type="password"
-            required
-            autoComplete="current-password"
-            placeholder="Masukkan password"
-            className="mt-2 w-full rounded-xl border border-line bg-app-bg px-3 py-2.5 text-sm text-ink outline-none placeholder:text-muted/60 focus:border-brand-strong"
-          />
-        </label>
+        <PasswordInput
+          name="password"
+          label="Password"
+          placeholder="Masukkan password"
+          autoComplete="current-password"
+        />
       </div>
 
       {state.status === "error" && (

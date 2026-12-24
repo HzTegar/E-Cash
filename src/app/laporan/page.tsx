@@ -1,4 +1,4 @@
-﻿import { connection } from "next/server";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import LaporanView from "@/components/laporan-view";
 import { ErrorNotice } from "@/components/states";

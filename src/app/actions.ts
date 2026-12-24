@@ -1,4 +1,4 @@
-﻿"use server";
+"use server";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -15,7 +15,9 @@ import {
   normalizeEmail,
   requireUser,
   seedDefaultCategoriesForUser,
+  updateUserPassword,
   verifyPassword,
+  verifyUserPassword,
 } from "@/lib/auth";
 import type { TransactionType } from "@/lib/ecash";
 import { parseMonth } from "@/lib/month";
@@ -168,7 +170,8 @@ export async function registerAction(
     const userId = await createUser(name, email, password);
     await seedDefaultCategoriesForUser(userId);
     await createSession(userId);
-  } catch {
+  } catch (error) {
+    console.error("[registerAction]", error instanceof Error ? error.message : "unknown error");
     return fail("Pendaftaran gagal. Coba lagi.");
   }
 
@@ -193,7 +196,23 @@ export async function loginAction(
       return fail("Email atau password salah.");
     }
     await createSession(user.id);
-  } catch {
+  } catch (error) {
+    console.error("[loginAction]", error instanceof Error ? error.message : "unknown error");
+    if (process.env.NODE_ENV !== "production") {
+      const code =
+        typeof error === "object" && error !== null && "code" in error
+          ? String((error as { code?: unknown }).code ?? "")
+          : "";
+      if (code === "ER_ACCESS_DENIED_ERROR") {
+        return fail("Gagal masuk: kredensial database di .env.local ditolak MySQL.");
+      }
+      if (code === "ECONNREFUSED" || code === "ETIMEDOUT") {
+        return fail("Gagal masuk: tidak dapat terhubung ke server MySQL.");
+      }
+      if (code === "ER_BAD_DB_ERROR" || code === "ER_NO_SUCH_TABLE") {
+        return fail("Gagal masuk: database atau tabel (users/sessions) belum dibuat.");
+      }
+    }
     return fail("Gagal masuk. Coba lagi.");
   }
 
@@ -203,6 +222,34 @@ export async function loginAction(
 export async function logoutAction(): Promise<void> {
   await deleteCurrentSession();
   redirect("/login");
+}
+
+export async function changePasswordAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const user = await requireUser();
+  const currentPassword = String(formData.get("currentPassword") ?? "");
+  const newPassword = String(formData.get("newPassword") ?? "");
+  const confirmPassword = String(formData.get("confirmPassword") ?? "");
+
+  if (!currentPassword) return fail("Masukkan password saat ini.");
+  if (!isValidPassword(newPassword)) return fail("Password baru minimal 8 karakter.");
+  if (newPassword !== confirmPassword) return fail("Konfirmasi password baru tidak sama.");
+  if (newPassword === currentPassword) return fail("Password baru harus berbeda dari password saat ini.");
+
+  try {
+    if (!(await verifyUserPassword(user.id, currentPassword))) {
+      return fail("Password saat ini salah.");
+    }
+    await updateUserPassword(user.id, newPassword);
+  } catch (error) {
+    console.error("[changePasswordAction]", error instanceof Error ? error.message : "unknown error");
+    return fail("Gagal memperbarui password. Coba lagi.");
+  }
+
+  revalidatePath("/profile");
+  return { status: "success", message: "Password berhasil diperbarui." };
 }
 
 export async function createTransactionAction(

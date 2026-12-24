@@ -1,4 +1,4 @@
-﻿import type { ExecuteValues } from "mysql2/promise";
+import type { ExecuteValues } from "mysql2/promise";
 import { connection } from "next/server";
 import { db } from "./db";
 import { requireUser } from "./auth";
@@ -38,6 +38,22 @@ export type MonthlySummary = {
   income: number;
   expense: number;
   balance: number; // income - expense for that month
+};
+
+export type ProfileData = {
+  name: string;
+  email: string;
+  createdAt: string;
+  transactionCount: number;
+  categoryCount: number;
+  totals: AllTimeTotals;
+  monthly: MonthlySummary[];
+};
+
+type ProfileRow = {
+  created_at: string;
+  transaction_count: string | number;
+  category_count: string | number;
 };
 
 type CategoryRow = {
@@ -211,4 +227,30 @@ export async function getMonthlySummary(): Promise<MonthlySummary[]> {
       balance: income - expense,
     };
   });
+}
+
+export async function getProfileData(): Promise<ProfileData> {
+  const user = await requireUser();
+  const [rows, totals, monthly] = await Promise.all([
+    queryRows<ProfileRow[]>(
+      `SELECT
+         (SELECT created_at FROM users WHERE id = ?) AS created_at,
+         (SELECT COUNT(*) FROM transactions WHERE user_id = ?) AS transaction_count,
+         (SELECT COUNT(*) FROM categories WHERE user_id = ?) AS category_count`,
+      [user.id, user.id, user.id],
+    ),
+    getAllTimeTotals(),
+    getMonthlySummary(),
+  ]);
+
+  const row = rows[0];
+  return {
+    name: user.name,
+    email: user.email,
+    createdAt: String(row?.created_at ?? ""),
+    transactionCount: Number(row?.transaction_count ?? 0),
+    categoryCount: Number(row?.category_count ?? 0),
+    totals,
+    monthly: monthly.slice(0, 6),
+  };
 }

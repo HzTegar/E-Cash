@@ -1,4 +1,4 @@
-﻿export function currentMonth(): string {
+export function currentMonth(): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Jakarta",
     year: "numeric",

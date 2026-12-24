@@ -1,15 +1,15 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Clock, PieChart, Plus, FileText, LogOut, type LucideIcon } from "lucide-react";
-import { logoutAction } from "@/app/actions";
+import { Clock, PieChart, Plus, FileText, User, type LucideIcon } from "lucide-react";
 
 const items: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/tambah", label: "Tambahkan", icon: Plus },
   { href: "/riwayat", label: "Riwayat", icon: Clock },
   { href: "/grafik", label: "Grafik", icon: PieChart },
   { href: "/laporan", label: "Laporan", icon: FileText },
+  { href: "/profile", label: "Profile", icon: User },
 ];
 
 function isActive(pathname: string, href: string) {
@@ -28,40 +28,27 @@ export default function AppNav() {
           <Link href="/riwayat" className="text-sm font-semibold text-ink">
             E-Cash
           </Link>
-          <div className="flex items-center gap-2">
-            <nav aria-label="Navigasi utama" className="flex items-center gap-1">
-              {items.map((item) => {
-                const active = isActive(pathname, item.href);
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    aria-current={active ? "page" : undefined}
-                    className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 ${
-                      active
-                        ? "bg-brand-soft text-brand-strong"
-                        : "text-muted hover:bg-brand-soft/50 hover:text-ink"
-                    }`}
-                  >
-                    <Icon className="h-4 w-4" />
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </nav>
-            <form action={logoutAction}>
-              <button
-                type="submit"
-                className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted transition-colors duration-150 hover:bg-expense-soft hover:text-expense"
-                aria-label="Keluar"
-                title="Keluar"
-              >
-                <LogOut className="h-4 w-4" />
-                <span className="hidden lg:inline">Keluar</span>
-              </button>
-            </form>
-          </div>
+          <nav aria-label="Navigasi utama" className="flex items-center gap-1">
+            {items.map((item) => {
+              const active = isActive(pathname, item.href);
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 ${
+                    active
+                      ? "bg-brand-soft text-brand-strong"
+                      : "text-muted hover:bg-brand-soft/50 hover:text-ink"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
         </div>
       </header>
 
@@ -89,16 +76,6 @@ export default function AppNav() {
               </Link>
             );
           })}
-          <form action={logoutAction} className="contents">
-            <button
-              type="submit"
-              className="flex flex-col items-center gap-1 border-t-2 border-transparent py-2.5 text-[11px] font-medium text-muted transition-colors duration-150 hover:text-expense"
-              aria-label="Keluar"
-            >
-              <LogOut className="h-5 w-5" />
-              Keluar
-            </button>
-          </form>
         </div>
       </nav>
     </>

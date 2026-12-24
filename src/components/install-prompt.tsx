@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Download, X } from "lucide-react";
 
 type BeforeInstallPromptEvent = Event & {
@@ -11,32 +11,36 @@ type BeforeInstallPromptEvent = Event & {
 export default function InstallPrompt() {
   const [installEvent, setInstallEvent] =
     useState<BeforeInstallPromptEvent | null>(null);
-  const [needsIosHint, setNeedsIosHint] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [installed, setInstalled] = useState(false);
+
+  const needsIosHint = useSyncExternalStore(
+    () => () => {},
+    () => {
+      const isIos =
+        /iPad|iPhone|iPod/.test(navigator.userAgent) && !("MSStream" in window);
+      const standalone =
+        window.matchMedia("(display-mode: standalone)").matches ||
+        (navigator as Navigator & { standalone?: boolean }).standalone === true;
+      return isIos && !standalone;
+    },
+    () => false,
+  );
 
   useEffect(() => {
     const onBeforeInstallPrompt = (event: Event) => {
       event.preventDefault();
       setInstallEvent(event as BeforeInstallPromptEvent);
     };
-
-    const isIos =
-      /iPad|iPhone|iPod/.test(navigator.userAgent) &&
-      !("MSStream" in window);
-    const standalone =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      (navigator as Navigator & { standalone?: boolean }).standalone === true;
-
-    if (isIos && !standalone) setNeedsIosHint(true);
+    const onAppInstalled = () => setInstalled(true);
 
     window.addEventListener("beforeinstallprompt", onBeforeInstallPrompt);
-    window.addEventListener("appinstalled", () => setInstalled(true), {
-      once: true,
-    });
+    window.addEventListener("appinstalled", onAppInstalled, { once: true });
 
-    return () =>
+    return () => {
       window.removeEventListener("beforeinstallprompt", onBeforeInstallPrompt);
+      window.removeEventListener("appinstalled", onAppInstalled);
+    };
   }, []);
 
   if (installed || dismissed) return null;

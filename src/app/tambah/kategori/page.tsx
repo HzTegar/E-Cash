@@ -1,4 +1,4 @@
-﻿import { Suspense } from "react";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import AddCategoryForm from "@/components/add-category-form";
 import { FormSkeleton } from "@/components/states";

@@ -34,6 +34,7 @@ function hashPassword(password: string): string {
 }
 
 export function verifyPassword(password: string, stored: string): boolean {
+  if (typeof stored !== "string" || !stored) return false;
   const parts = stored.split("$");
   if (parts.length !== 3 || parts[0] !== "scrypt") return false;
   const [, salt, expected] = parts;
@@ -174,6 +175,32 @@ export async function createUser(name: string, email: string, password: string):
   );
   const insertResult = result as { insertId: number };
   return Number(insertResult.insertId);
+}
+
+export async function verifyUserPassword(userId: number, password: string): Promise<boolean> {
+  await connection();
+  const [rows] = await db.execute(
+    "SELECT password_hash FROM users WHERE id = ? LIMIT 1",
+    [userId],
+  );
+  const users = rows as Array<{ password_hash: string }>;
+  return users[0] ? verifyPassword(password, users[0].password_hash) : false;
+}
+
+export async function updateUserPassword(userId: number, newPassword: string): Promise<void> {
+  await connection();
+  const passwordHash = createPasswordHash(newPassword);
+  await db.execute("UPDATE users SET password_hash = ? WHERE id = ?", [passwordHash, userId]);
+
+  // Keep the current device signed in; invalidate other sessions.
+  const cookieStore = await cookies();
+  const currentToken = cookieStore.get(SESSION_COOKIE)?.value;
+  if (currentToken) {
+    const currentHash = hashSessionToken(currentToken);
+    await db.execute("DELETE FROM sessions WHERE user_id = ? AND id <> ?", [userId, currentHash]);
+  } else {
+    await db.execute("DELETE FROM sessions WHERE user_id = ?", [userId]);
+  }
 }
 
 export async function seedDefaultCategoriesForUser(userId: number): Promise<void> {
