@@ -2,16 +2,11 @@
 
 import { Calendar, Check, Delete } from "lucide-react";
 import Link from "next/link";
-import {
-  useActionState,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { createTransactionAction, updateTransactionAction } from "@/app/actions";
-import { initialActionState } from "@/lib/action-state";
+import { initialActionState, type ActionState } from "@/lib/action-state";
 import type { Category, Transaction, TransactionType } from "@/lib/ecash";
-import { formatAmount, formatShortDate } from "@/lib/format";
+import { formatAmount, formatRupiah, formatShortDate } from "@/lib/format";
 import CategoryIcon from "./category-icon";
 
 function evaluateExpression(raw: string): number {
@@ -52,17 +47,22 @@ export default function AddTransactionForm({
       ? `/tambah?edit=${transaction.id}&month=${monthValue}`
       : `/tambah?month=${monthValue}`;
 
-  const [type, setType] = useState<TransactionType>(transaction?.type ?? "EXPENSE");
-  const [selectedId, setSelectedId] = useState<number | null>(transaction?.categoryId ?? null);
+  // Saat mengedit, pakai tipe kategori yang ditemukan agar kategori lama
+  // tetap terpilih walau datanya tidak konsisten (misal tipe diubah).
+  const matchedCategory = transaction
+    ? categories.find((category) => category.id === transaction.categoryId) ?? null
+    : null;
+  const initialType: TransactionType = matchedCategory?.type ?? transaction?.type ?? "EXPENSE";
+
+  const [type, setType] = useState<TransactionType>(initialType);
+  const [selectedId, setSelectedId] = useState<number | null>(matchedCategory?.id ?? null);
   const [amount, setAmount] = useState(transaction ? String(transaction.amount) : "");
   const [expression, setExpression] = useState(transaction ? String(transaction.amount) : "");
   const [date, setDate] = useState(transaction?.date ?? today);
   const [note, setNote] = useState(transaction?.note ?? "");
+  const [transactionState, setTransactionState] = useState<ActionState>(initialActionState);
+  const [transactionPending, startTransition] = useTransition();
 
-  const [transactionState, transactionAction, transactionPending] = useActionState(
-    isEdit ? updateTransactionAction : createTransactionAction,
-    initialActionState,
-  );
   const noteInputRef = useRef<HTMLInputElement>(null);
   const prevCategoryIdRef = useRef<number | null>(null);
 
@@ -71,6 +71,7 @@ export default function AddTransactionForm({
     visibleCategories.find((category) => category.id === selectedId) ?? null;
   const activeCategoryId = activeCategory?.id ?? null;
   const addCategoryHref = `/tambah/kategori?type=${type}&month=${monthValue}&returnTo=${encodeURIComponent(currentTambahHref)}`;
+  const showMobileSheet = Boolean(activeCategory || isEdit);
 
   useEffect(() => {
     if (
@@ -119,10 +120,22 @@ export default function AddTransactionForm({
     setExpression(digits);
   }
 
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    const action = isEdit ? updateTransactionAction : createTransactionAction;
+    startTransition(async () => {
+      const result = await action(initialActionState, formData);
+      setTransactionState(result);
+    });
+  }
+
   const computedAmount = Number(amount);
   const canSubmit =
     Boolean(activeCategoryId) && computedAmount > 0 && date.length === 10 && !transactionPending;
   const dateLabel = date === today ? "Hari ini" : formatShortDate(date);
+  const missingCategoryHint =
+    "Kategori lama tidak tersedia. Pilih kategori untuk menyimpan perubahan.";
 
   return (
     <>
@@ -171,7 +184,30 @@ export default function AddTransactionForm({
         </header>
 
         {/* 4-column Circular Category Grid */}
-        <div className={`px-4 pt-5 ${activeCategory ? "pb-[22rem]" : "pb-24"}`}>
+        <div className={`px-4 pt-5 ${showMobileSheet ? "pb-[22rem]" : "pb-24"}`}>
+          {isEdit && transaction && (
+            <div className="mb-4 rounded-xl border border-line bg-app-bg px-3 py-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+                  Data sebelumnya
+                </p>
+                <span
+                  className={`text-[11px] font-medium ${
+                    transaction.type === "INCOME" ? "text-income" : "text-expense"
+                  }`}
+                >
+                  {transaction.type === "INCOME" ? "Pemasukan" : "Pengeluaran"}
+                </span>
+              </div>
+              <p className="mt-1 truncate text-sm font-medium text-ink">
+                {transaction.categoryName} · {formatRupiah(transaction.amount)}
+              </p>
+              <p className="mt-0.5 truncate text-xs text-muted">
+                Catatan: {transaction.note || "Tidak ada catatan"}
+              </p>
+            </div>
+          )}
+
           {visibleCategories.length === 0 && type === "INCOME" && (
             <p className="mb-4 rounded-lg border border-line bg-app-bg px-3 py-2 text-center text-xs text-muted">
               Belum ada kategori pemasukan.
@@ -221,10 +257,10 @@ export default function AddTransactionForm({
           </div>
         </div>
 
-        {/* Bottom-docked Numpad Sheet (shown after selecting a category) */}
-        {activeCategory && (
+        {/* Bottom-docked Numpad Sheet (edit: langsung tampil, tambah: setelah pilih kategori) */}
+        {showMobileSheet && (
           <form
-            action={transactionAction}
+            onSubmit={handleSubmit}
             className="fixed inset-x-0 bottom-0 z-30 border-t border-line-soft bg-app-bg px-2 pb-3 pt-2 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]"
           >
             {isEdit && transaction && (
@@ -240,15 +276,29 @@ export default function AddTransactionForm({
               </p>
             )}
 
+            {isEdit && !activeCategory && (
+              <p className="mb-2 rounded-lg border border-expense/30 bg-expense-soft px-3 py-1.5 text-[11px] text-expense">
+                {missingCategoryHint}
+              </p>
+            )}
+
             {/* Category indicator + Live Amount Display */}
             <div className="flex items-center justify-between gap-3 px-1 pb-2">
               <div className="flex min-w-0 items-center gap-2">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-line-soft text-ink/80">
-                  <CategoryIcon name={activeCategory.iconName} className="h-4 w-4" />
-                </span>
-                <span className="truncate text-xs font-medium text-muted">
-                  {activeCategory.name}
-                </span>
+                {activeCategory ? (
+                  <>
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-line-soft text-ink/80">
+                      <CategoryIcon name={activeCategory.iconName} className="h-4 w-4" />
+                    </span>
+                    <span className="truncate text-xs font-medium text-muted">
+                      {activeCategory.name}
+                    </span>
+                  </>
+                ) : (
+                  <span className="truncate text-xs font-medium text-expense">
+                    Pilih kategori ({type === "INCOME" ? "Pemasukan" : "Pengeluaran"})
+                  </span>
+                )}
               </div>
               <p className="shrink-0 text-right text-2xl font-semibold leading-none tabular-nums text-ink">
                 {formatExpressionDisplay(expression)}
@@ -371,7 +421,7 @@ export default function AddTransactionForm({
         )}
       </div>
 
-      {/* ==================== DESKTOP LAYOUT (unchanged) ==================== */}
+      {/* ==================== DESKTOP LAYOUT ==================== */}
       <div className="hidden space-y-5 md:block">
         <section className="rounded-xl border border-line bg-surface p-4">
           <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted">
@@ -460,18 +510,24 @@ export default function AddTransactionForm({
           </div>
         </section>
 
-        <form id="transaction-form" action={transactionAction} className="space-y-5">
+        <form id="transaction-form" onSubmit={handleSubmit} className="space-y-5">
           {isEdit && transaction && (
             <input type="hidden" name="id" value={transaction.id} />
           )}
           <input type="hidden" name="type" value={type} />
           <input type="hidden" name="categoryId" value={activeCategoryId ?? ""} />
 
-          {activeCategory && (
+          {(activeCategory || isEdit) && (
             <section className="rounded-xl border border-line bg-surface p-4">
               <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted">
                 Detail transaksi
               </p>
+
+              {isEdit && !activeCategory && (
+                <p className="mt-3 rounded-lg border border-expense/30 bg-expense-soft px-3 py-2 text-xs text-expense">
+                  {missingCategoryHint}
+                </p>
+              )}
 
               <label htmlFor="note" className="mt-3 block text-xs font-normal text-muted">
                 Catatan

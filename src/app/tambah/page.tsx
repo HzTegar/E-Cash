@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import AddTransactionForm from "@/components/add-transaction-form";
@@ -60,6 +61,7 @@ async function loadFormData(editId: number | null): Promise<FormDataResult> {
 async function FormContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
   const editId = parseEditId(params.edit);
+  await io();
   const month = parseMonth(params.month);
   const result = await loadFormData(editId);
 

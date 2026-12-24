@@ -1,13 +1,13 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Clock, PieChart, Plus, FileText, User, type LucideIcon } from "lucide-react";
 
 const items: { href: string; label: string; icon: LucideIcon }[] = [
-  { href: "/tambah", label: "Tambahkan", icon: Plus },
   { href: "/riwayat", label: "Riwayat", icon: Clock },
   { href: "/grafik", label: "Grafik", icon: PieChart },
+  { href: "/tambah", label: "Tambahkan", icon: Plus },
   { href: "/laporan", label: "Laporan", icon: FileText },
   { href: "/profile", label: "Profile", icon: User },
 ];

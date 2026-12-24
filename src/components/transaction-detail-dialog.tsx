@@ -41,6 +41,12 @@ export default function TransactionDetailDialog({
     } else if (dialog.open) {
       dialog.close();
     }
+
+    // Pastikan modal tidak tertinggal di top layer saat halaman diganti
+    // (misal setelah mengetuk Edit), karena itu membuat halaman tujuan inert.
+    return () => {
+      if (dialog.open) dialog.close();
+    };
   }, [open]);
 
   useEffect(() => {
@@ -190,6 +196,7 @@ export default function TransactionDetailDialog({
             <Link
               href={editHref}
               autoFocus
+              onClick={handleCloseClick}
               className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand px-3 py-2.5 text-sm font-medium text-white transition-colors duration-150 hover:bg-brand-strong"
             >
               <Pencil className="h-4 w-4" aria-hidden="true" />

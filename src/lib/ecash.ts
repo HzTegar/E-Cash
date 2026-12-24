@@ -1,4 +1,5 @@
 import type { ExecuteValues } from "mysql2/promise";
+import { io } from "next/cache";
 import { connection } from "next/server";
 import { db } from "./db";
 import { requireUser } from "./auth";
@@ -161,7 +162,9 @@ export async function getTransaction(id: number): Promise<Transaction | null> {
 }
 
 export async function getTodayInJakarta(): Promise<string> {
-  // No DB access needed; safe to keep public.
+  // Next.js 16: tandakan pembacaan waktu sebagai request-time agar tidak
+  // memicu error prerender "unstable value new Date()".
+  await io();
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Jakarta",
     year: "numeric",

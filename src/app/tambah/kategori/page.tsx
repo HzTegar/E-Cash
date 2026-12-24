@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import AddCategoryForm from "@/components/add-category-form";
@@ -47,6 +48,7 @@ async function Content({ searchParams }: { searchParams: Promise<SearchParams> }
   if (!user) redirect("/login");
 
   const params = await searchParams;
+  await io();
   const type = parseType(params.type);
   const month = parseMonth(params.month) || (await getTodayInJakarta().catch(() => "")).slice(0, 7);
   const returnTo = sanitizeReturnTo(params.returnTo, month);
