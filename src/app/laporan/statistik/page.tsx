@@ -1,8 +1,10 @@
 import { Suspense } from "react";
 import StatistikView from "@/components/statistik-view";
 import { ErrorNotice } from "@/components/states";
+import { requireUser } from "@/lib/auth";
 import { getMonthlySummary, type MonthlySummary } from "@/lib/ecash";
-import { currentMonth, monthYear } from "@/lib/month";
+import { monthYear } from "@/lib/month";
+import { currentMonth } from "@/lib/month-server";
 
 export default function StatistikPage() {
   return (
@@ -17,9 +19,10 @@ type StatistikData =
   | { ok: false };
 
 async function loadStatistik(): Promise<StatistikData> {
+  await requireUser();
   try {
     const months = await getMonthlySummary();
-    const currentYear = monthYear(currentMonth());
+    const currentYear = monthYear(await currentMonth());
     return { ok: true, months, currentYear };
   } catch {
     return { ok: false };

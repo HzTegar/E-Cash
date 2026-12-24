@@ -1,4 +1,3 @@
-import { io } from "next/cache";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -7,9 +6,11 @@ import CategoryDetailList from "@/components/category-detail-list";
 import CategoryDailyChart from "@/components/category-daily-chart";
 import MonthSwitcher from "@/components/month-switcher";
 import { ChartSkeleton, ErrorNotice } from "@/components/states";
+import { requireUser } from "@/lib/auth";
 import { getCategories, getTransactions } from "@/lib/ecash";
 import { formatRupiah } from "@/lib/format";
-import { formatMonthLabel, parseMonth } from "@/lib/month";
+import { formatMonthLabel } from "@/lib/month";
+import { parseMonth } from "@/lib/month-server";
 
 type SearchParams = {
   month?: string | string[];
@@ -73,9 +74,9 @@ async function KategoriContent({
   searchParams: Promise<SearchParams>;
 }) {
   const params = await searchParams;
-  await io();
+  await requireUser();
 
-  const month = parseMonth(params.month);
+  const month = await parseMonth(params.month);
   const type = parseType(params.type);
   const categoryId = parseCategoryId(params.categoryId);
 

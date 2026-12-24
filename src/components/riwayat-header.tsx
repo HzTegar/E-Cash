@@ -36,6 +36,7 @@ export default function RiwayatHeader({
         <h1 className="text-center text-base font-bold tracking-tight">E-Cash</h1>
         <Link
           href={`/riwayat/kalender?month=${month}`}
+          prefetch={true}
           aria-label="Buka kalender bulanan"
           className="absolute right-0 flex h-8 w-8 items-center justify-center rounded-lg text-ink transition-colors duration-150 hover:bg-surface/35"
         >

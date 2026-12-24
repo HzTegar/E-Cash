@@ -66,6 +66,7 @@ export default function LaporanView({ currentMonthSummary, totals }: Props) {
         <div className="space-y-4">
           <Link
             href="/laporan/statistik"
+            prefetch={true}
             className="block rounded-xl border border-line-soft bg-surface p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors duration-150 hover:border-line hover:bg-brand-soft/20 active:bg-brand-soft/35"
           >
             <div className="flex items-center justify-between gap-2">

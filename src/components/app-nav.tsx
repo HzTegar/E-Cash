@@ -57,6 +57,7 @@ export default function AppNav() {
         <div className="mx-auto flex h-14 w-full max-w-2xl items-center justify-between px-4">
           <Link
             href="/riwayat"
+            prefetch={true}
             className="flex items-center gap-2 text-sm font-semibold text-slate-900"
           >
             <span
@@ -73,6 +74,7 @@ export default function AppNav() {
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={true}
                   aria-current={active ? "page" : undefined}
                   style={
                     active
@@ -114,6 +116,7 @@ export default function AppNav() {
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={true}
                 aria-current={active ? "page" : undefined}
                 className="group relative flex flex-col items-center justify-end pt-2 text-[11px] font-medium focus:outline-none"
               >

@@ -147,6 +147,7 @@ export default function AddTransactionForm({
             <div className="flex justify-start">
               <Link
                 href={backHref}
+                prefetch={true}
                 className="text-sm font-medium text-ink transition-opacity hover:opacity-75"
               >
                 Batalkan
@@ -244,6 +245,7 @@ export default function AddTransactionForm({
             {!isEdit && (
               <Link
                 href={addCategoryHref}
+                prefetch={true}
                 className="flex flex-col items-center gap-2 text-center"
               >
                 <span className="flex h-14 w-14 items-center justify-center rounded-full bg-app-bg text-ink/80 transition-colors duration-150 hover:bg-brand-soft">
@@ -414,7 +416,14 @@ export default function AddTransactionForm({
                     : "cursor-not-allowed bg-line-soft text-muted"
                 }`}
               >
-                <Check className="h-6 w-6" aria-hidden="true" />
+                {transactionPending ? (
+                  <span
+                    aria-hidden="true"
+                    className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent"
+                  />
+                ) : (
+                  <Check className="h-6 w-6" aria-hidden="true" />
+                )}
               </button>
             </div>
           </form>
@@ -592,7 +601,7 @@ export default function AddTransactionForm({
         )}
 
         <div className="flex items-center justify-between gap-3">
-          <Link href={backHref} className="text-sm text-muted hover:text-ink">
+          <Link href={backHref} prefetch={true} className="text-sm text-muted hover:text-ink">
             Batal
           </Link>
           <button
@@ -601,7 +610,11 @@ export default function AddTransactionForm({
             disabled={!canSubmit}
             className="rounded-lg bg-brand px-5 py-2.5 text-sm font-medium text-white transition-colors duration-150 hover:bg-brand-strong disabled:cursor-not-allowed disabled:bg-line"
           >
-            {isEdit ? "Simpan perubahan" : "Simpan transaksi"}
+            {transactionPending
+              ? "Menyimpan..."
+              : isEdit
+                ? "Simpan perubahan"
+                : "Simpan transaksi"}
           </button>
         </div>
       </div>

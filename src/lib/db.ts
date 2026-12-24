@@ -25,7 +25,7 @@ function loadConfig() {
     charset: "utf8mb4",
     dateStrings: true,
     waitForConnections: true,
-    connectionLimit: 5,
+    connectionLimit: 10,
     // SSL disarankan untuk DB hosting (mis. PlanetScale/Railway/Aiven/MySQL cloud).
     ssl: useSsl ? { rejectUnauthorized: true } : undefined,
     // Hanya untuk MySQL 8 lokal tanpa TLS; jangan aktifkan di produksi.

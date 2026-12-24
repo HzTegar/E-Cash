@@ -1,10 +1,10 @@
-import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import AddTransactionForm from "@/components/add-transaction-form";
 import { ErrorNotice, FormSkeleton, PageHeading } from "@/components/states";
+import { requireUser } from "@/lib/auth";
 import { getCategories, getTodayInJakarta, getTransaction, type Category, type Transaction } from "@/lib/ecash";
-import { parseMonth } from "@/lib/month";
+import { parseMonth } from "@/lib/month-server";
 
 type SearchParams = {
   edit?: string | string[];
@@ -60,9 +60,9 @@ async function loadFormData(editId: number | null): Promise<FormDataResult> {
 
 async function FormContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
+  await requireUser();
   const editId = parseEditId(params.edit);
-  await io();
-  const month = parseMonth(params.month);
+  const month = await parseMonth(params.month);
   const result = await loadFormData(editId);
 
   if (!result.ok) {

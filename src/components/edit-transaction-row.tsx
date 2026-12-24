@@ -75,6 +75,7 @@ export default function EditTransactionRow({
         <div className="hidden shrink-0 items-center gap-1 md:flex">
           <Link
             href={editHref}
+            prefetch={true}
             aria-label="Ubah transaksi"
             className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-brand-soft hover:text-brand-strong"
           >

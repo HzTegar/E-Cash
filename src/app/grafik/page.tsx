@@ -1,4 +1,3 @@
-import { io } from "next/cache";
 import { Suspense } from "react";
 import GrafikView from "@/components/grafik-view";
 import MonthNav from "@/components/month-nav";
@@ -8,9 +7,10 @@ import {
   MonthNavSkeleton,
   PageHeading,
 } from "@/components/states";
+import { requireUser } from "@/lib/auth";
 import { getTransactions, type Transaction } from "@/lib/ecash";
 import { getExpenseBreakdown, getIncomeBreakdown, getTotals } from "@/lib/format";
-import { currentMonth, parseMonth } from "@/lib/month";
+import { currentMonth, parseMonth } from "@/lib/month-server";
 
 type SearchParams = { month?: string | string[] };
 
@@ -48,8 +48,8 @@ async function loadTransactions(month: string): Promise<Transaction[] | null> {
 
 async function ChartContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const { month: rawMonth } = await searchParams;
-  await io();
-  const month = parseMonth(rawMonth);
+  await requireUser();
+  const month = await parseMonth(rawMonth);
   const transactions = await loadTransactions(month);
 
   if (transactions === null) {
@@ -70,7 +70,7 @@ async function ChartContent({ searchParams }: { searchParams: Promise<SearchPara
       </div>
       <GrafikView
         month={month}
-        currentMonthKey={currentMonth()}
+        currentMonthKey={await currentMonth()}
         expenseTotal={totals.expense}
         expenseItems={getExpenseBreakdown(transactions)}
         incomeTotal={totals.income}

@@ -1,9 +1,9 @@
-import { io } from "next/cache";
 import { Suspense } from "react";
 import CalendarView from "@/components/calendar-view";
 import { ErrorNotice, HistorySkeleton } from "@/components/states";
+import { requireUser } from "@/lib/auth";
 import { getTransactions, type Transaction } from "@/lib/ecash";
-import { parseMonth } from "@/lib/month";
+import { parseMonth } from "@/lib/month-server";
 
 type SearchParams = {
   month?: string | string[];
@@ -40,8 +40,8 @@ async function KalenderContent({
   searchParams: Promise<SearchParams>;
 }) {
   const params = await searchParams;
-  await io();
-  const month = parseMonth(params.month);
+  await requireUser();
+  const month = await parseMonth(params.month);
   const result = await loadTransactions(month);
 
   if (!result.ok) {

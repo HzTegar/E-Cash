@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { fail, type ActionState } from "@/lib/action-state";
@@ -20,7 +20,7 @@ import {
   verifyUserPassword,
 } from "@/lib/auth";
 import type { TransactionType } from "@/lib/ecash";
-import { parseMonth } from "@/lib/month";
+import { parseMonth } from "@/lib/month-server";
 
 // Distinct palette. Used to auto-pick a color not already used by another category of the same type.
 const CATEGORY_PALETTE = [
@@ -142,11 +142,10 @@ async function categoryMatchesType(
   return categories.length > 0 && categories[0].type === type;
 }
 
-function revalidateCashPaths() {
-  revalidatePath("/riwayat");
-  revalidatePath("/grafik");
-  revalidatePath("/tambah");
-  revalidatePath("/laporan");
+// Hanya data milik user yang berubah diinvalidasi; updateTag juga langsung
+// membersihkan cache prefetch di browser supaya read-your-own-writes tetap akurat.
+function invalidateUserData(userId: number) {
+  updateTag(`ecash:u:${userId}`);
 }
 
 export async function registerAction(
@@ -248,7 +247,6 @@ export async function changePasswordAction(
     return fail("Gagal memperbarui password. Coba lagi.");
   }
 
-  revalidatePath("/profile");
   return { status: "success", message: "Password berhasil diperbarui." };
 }
 
@@ -276,8 +274,8 @@ export async function createTransactionAction(
     return fail("Transaksi gagal disimpan. Periksa koneksi database lalu coba lagi.");
   }
 
-  revalidateCashPaths();
-  redirect(`/riwayat?month=${parseMonth(date)}&saved=1`);
+  invalidateUserData(user.id);
+  redirect(`/riwayat?month=${await parseMonth(date)}&saved=1`);
 }
 
 export async function updateTransactionAction(
@@ -316,14 +314,14 @@ export async function updateTransactionAction(
     return fail("Transaksi gagal diperbarui. Periksa koneksi database lalu coba lagi.");
   }
 
-  revalidateCashPaths();
-  redirect(`/riwayat?month=${parseMonth(date)}&updated=1`);
+  invalidateUserData(user.id);
+  redirect(`/riwayat?month=${await parseMonth(date)}&updated=1`);
 }
 
 export async function deleteTransactionAction(formData: FormData): Promise<void> {
   const user = await requireUser();
   const id = Number(formData.get("id"));
-  const month = parseMonth(String(formData.get("month") ?? ""));
+  const month = await parseMonth(String(formData.get("month") ?? ""));
   if (!Number.isInteger(id) || id <= 0) return;
 
   try {
@@ -332,7 +330,7 @@ export async function deleteTransactionAction(formData: FormData): Promise<void>
     redirect(`/riwayat?month=${month}&delete_error=1`);
   }
 
-  revalidateCashPaths();
+  invalidateUserData(user.id);
   redirect(`/riwayat?month=${month}&deleted=1`);
 }
 
@@ -367,7 +365,7 @@ export async function createCategoryAction(
     return fail("Kategori gagal ditambahkan. Periksa koneksi database lalu coba lagi.");
   }
 
-  revalidateCashPaths();
+  invalidateUserData(user.id);
   if (returnTo) {
     redirect(returnTo);
   }

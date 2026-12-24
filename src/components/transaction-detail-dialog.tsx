@@ -195,6 +195,7 @@ export default function TransactionDetailDialog({
 
             <Link
               href={editHref}
+              prefetch={true}
               autoFocus
               onClick={handleCloseClick}
               className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand px-3 py-2.5 text-sm font-medium text-white transition-colors duration-150 hover:bg-brand-strong"

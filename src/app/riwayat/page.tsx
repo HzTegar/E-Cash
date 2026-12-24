@@ -1,4 +1,3 @@
-import { io } from "next/cache";
 import { Suspense } from "react";
 import MonthNav from "@/components/month-nav";
 import RiwayatHeader from "@/components/riwayat-header";
@@ -10,9 +9,10 @@ import {
   MonthNavSkeleton,
   PageHeading,
 } from "@/components/states";
+import { requireUser } from "@/lib/auth";
 import { getTransactions, type Transaction } from "@/lib/ecash";
 import { formatRupiah, getTotals } from "@/lib/format";
-import { parseMonth } from "@/lib/month";
+import { parseMonth } from "@/lib/month-server";
 
 type SearchParams = {
   month?: string | string[];
@@ -96,8 +96,8 @@ export default function RiwayatPage({
 
 async function RiwayatContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
-  await io();
-  const month = parseMonth(params.month);
+  await requireUser();
+  const month = await parseMonth(params.month);
   const result = await loadMonthData(month);
   const totals = getTotals(result.ok ? result.transactions : []);
 

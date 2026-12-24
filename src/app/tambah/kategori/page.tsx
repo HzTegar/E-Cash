@@ -1,11 +1,10 @@
-import { io } from "next/cache";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import AddCategoryForm from "@/components/add-category-form";
 import { FormSkeleton } from "@/components/states";
 import { getCurrentUser } from "@/lib/auth";
 import { getTodayInJakarta } from "@/lib/ecash";
-import { parseMonth } from "@/lib/month";
+import { parseMonth } from "@/lib/month-server";
 import type { TransactionType } from "@/lib/ecash";
 
 type SearchParams = {
@@ -48,9 +47,8 @@ async function Content({ searchParams }: { searchParams: Promise<SearchParams> }
   if (!user) redirect("/login");
 
   const params = await searchParams;
-  await io();
   const type = parseType(params.type);
-  const month = parseMonth(params.month) || (await getTodayInJakarta().catch(() => "")).slice(0, 7);
+  const month = (await parseMonth(params.month)) || (await getTodayInJakarta().catch(() => "")).slice(0, 7);
   const returnTo = sanitizeReturnTo(params.returnTo, month);
 
   return <AddCategoryForm initialType={type} returnTo={returnTo} />;

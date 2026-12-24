@@ -1,14 +1,14 @@
-import { connection } from "next/server";
 import { Suspense } from "react";
 import LaporanView from "@/components/laporan-view";
 import { ErrorNotice } from "@/components/states";
+import { requireUser } from "@/lib/auth";
 import {
   getAllTimeTotals,
   getMonthSummary,
   type AllTimeTotals,
   type MonthlySummary,
 } from "@/lib/ecash";
-import { currentMonth } from "@/lib/month";
+import { currentMonth } from "@/lib/month-server";
 
 export default function LaporanPage() {
   return (
@@ -23,9 +23,9 @@ type ReportData =
   | { ok: false };
 
 async function loadReport(): Promise<ReportData> {
+  await requireUser();
   try {
-    await connection();
-    const activeMonth = currentMonth();
+    const activeMonth = await currentMonth();
     const [currentMonthSummary, totals] = await Promise.all([
       getMonthSummary(activeMonth),
       getAllTimeTotals(),

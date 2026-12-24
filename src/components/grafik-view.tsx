@@ -172,6 +172,7 @@ export default function GrafikView({
                 key={tabMonth}
                 ref={active ? activeTabRef : undefined}
                 href={`/grafik?month=${tabMonth}`}
+                prefetch={true}
                 aria-current={active ? "page" : undefined}
                 className={`min-w-[78px] shrink-0 border-b-2 px-2 py-2 text-center text-xs transition-colors duration-150 ${
                   active

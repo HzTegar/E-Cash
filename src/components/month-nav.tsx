@@ -7,6 +7,7 @@ export default function MonthNav({ month }: { month: string }) {
     <div className="mb-4 flex items-center justify-between rounded-xl border border-line bg-surface px-2 py-2">
       <Link
         href={`?month=${shiftMonth(month, -1)}`}
+        prefetch={true}
         aria-label="Bulan sebelumnya"
         className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-brand-soft hover:text-brand-strong"
       >
@@ -17,6 +18,7 @@ export default function MonthNav({ month }: { month: string }) {
       </p>
       <Link
         href={`?month=${shiftMonth(month, 1)}`}
+        prefetch={true}
         aria-label="Bulan berikutnya"
         className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-brand-soft hover:text-brand-strong"
       >

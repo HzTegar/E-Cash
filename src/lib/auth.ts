@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { cache } from "react";
 import { db } from "./db";
 
 export type AuthUser = {
@@ -121,12 +122,15 @@ export async function deleteCurrentSession(): Promise<void> {
   await clearSessionCookie();
 }
 
-export async function getCurrentUser(): Promise<AuthUser | null> {
+// Deduplikasi lookup session dalam satu request (mis. /profile memanggil
+// requireUser berkali-kali lewat helper data) tanpa meng-cache lintas request.
+export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   if (!token) return null;
 
-  await connection();
+  // cookies() sudah menandakan request-time; connection() tidak diperlukan di
+  // sini agar lookup sesi boleh masuk ke App Shell yang spesifik per sesi.
   const tokenHash = hashSessionToken(token);
   const [rows] = await db.execute(
     `SELECT u.id, u.name, u.email, s.expires_at
@@ -148,7 +152,7 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
   }
 
   return { id: session.id, name: session.name, email: session.email };
-}
+});
 
 export async function requireUser(): Promise<AuthUser> {
   const user = await getCurrentUser();
