@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { cacheLife, cacheTag, updateTag } from "next/cache";
+import { cacheLife, cacheTag, io, updateTag } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -133,15 +133,11 @@ export async function deleteCurrentSession(): Promise<void> {
   await clearSessionCookie();
 }
 
-type CachedSession = {
-  user: AuthUser;
-  expiresAtMs: number;
-};
-
-async function loadSessionUser(tokenHash: string): Promise<CachedSession | null> {
+async function loadSessionUser(tokenHash: string): Promise<AuthUser | "expired" | null> {
   "use cache";
   cacheLife(SESSION_CACHE_LIFE);
   cacheTag(sessionCacheTag(tokenHash));
+  await io();
 
   const [rows] = await db.query(
     `SELECT u.id, u.name, u.email, s.expires_at
@@ -157,10 +153,11 @@ async function loadSessionUser(tokenHash: string): Promise<CachedSession | null>
 
   cacheTag(userAuthCacheTag(session.id));
   const expiresAtMs = new Date(session.expires_at).getTime();
-  return {
-    user: { id: session.id, name: session.name, email: session.email },
-    expiresAtMs,
-  };
+  if (Number.isNaN(expiresAtMs) || expiresAtMs <= Date.now()) {
+    return "expired";
+  }
+
+  return { id: session.id, name: session.name, email: session.email };
 }
 
 // Deduplikasi lookup session dalam satu request (mis. /profile memanggil
@@ -174,14 +171,14 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
   const cached = await loadSessionUser(tokenHash);
   if (!cached) return null;
 
-  if (Number.isNaN(cached.expiresAtMs) || cached.expiresAtMs <= Date.now()) {
+  if (cached === "expired") {
     updateTag(sessionCacheTag(tokenHash));
     await db.query("DELETE FROM sessions WHERE id = ?", [tokenHash]).catch(() => {});
     await clearSessionCookie();
     return null;
   }
 
-  return cached.user;
+  return cached;
 });
 
 export async function requireUser(): Promise<AuthUser> {
