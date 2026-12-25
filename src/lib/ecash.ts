@@ -1,5 +1,4 @@
 import { cacheLife, cacheTag, io } from "next/cache";
-import type { ExecuteValues } from "mysql2/promise";
 import { db } from "./db";
 import { requireUser } from "./auth";
 import { getMonthRange } from "./month";
@@ -100,8 +99,8 @@ function userCacheTag(userId: number): string {
 
 // Dipakai di dalam scope "use cache": connection()/cookies() dilarang di sana,
 // jadi runtime dynamic ditandakan lebih dulu oleh requireUser() di pemanggil.
-async function readRows<T>(sql: string, params: ExecuteValues[] = []): Promise<T> {
-  const [rows] = await db.execute(sql, params);
+async function readRows<T>(sql: string, params: unknown[] = []): Promise<T> {
+  const [rows] = await db.query(sql, params);
   return rows as T;
 }
 

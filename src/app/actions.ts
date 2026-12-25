@@ -52,7 +52,7 @@ async function pickDistinctColor(
   type: TransactionType,
   preferred: string | null,
 ): Promise<string> {
-  const [rows] = await db.execute(
+  const [rows] = await db.query(
     "SELECT color_hex FROM categories WHERE user_id = ? AND type = ?",
     [userId, type],
   );
@@ -134,7 +134,7 @@ async function categoryMatchesType(
   categoryId: number,
   type: TransactionType,
 ): Promise<boolean> {
-  const [rows] = await db.execute(
+  const [rows] = await db.query(
     "SELECT id, type FROM categories WHERE id = ? AND user_id = ? LIMIT 1",
     [categoryId, userId],
   );
@@ -261,15 +261,18 @@ export async function createTransactionAction(
   const { type, categoryId, amount, date, note } = parsed.value;
 
   try {
-    if (!(await categoryMatchesType(user.id, categoryId, type))) {
+    const [result] = await db.query(
+      `INSERT INTO transactions (user_id, category_id, type, amount, note, transaction_date)
+       SELECT ?, id, type, ?, ?, ?
+       FROM categories
+       WHERE id = ? AND user_id = ? AND type = ?
+       LIMIT 1`,
+      [user.id, amount, note || null, date, categoryId, user.id, type],
+    );
+    const { affectedRows } = result as { affectedRows?: number };
+    if (!affectedRows) {
       return fail("Kategori tidak ditemukan atau tidak cocok dengan tipe transaksi.");
     }
-
-    await db.execute(
-      `INSERT INTO transactions (user_id, category_id, type, amount, note, transaction_date)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [user.id, categoryId, type, amount, note || null, date],
-    );
   } catch {
     return fail("Transaksi gagal disimpan. Periksa koneksi database lalu coba lagi.");
   }
@@ -292,19 +295,22 @@ export async function updateTransactionAction(
   const { type, categoryId, amount, date, note } = parsed.value;
 
   try {
-    const [existing] = await db.execute(
-      "SELECT id FROM transactions WHERE id = ? AND user_id = ? LIMIT 1",
-      [id, user.id],
-    );
+    const [[existing], categoryOk] = await Promise.all([
+      db.query(
+        "SELECT id FROM transactions WHERE id = ? AND user_id = ? LIMIT 1",
+        [id, user.id],
+      ),
+      categoryMatchesType(user.id, categoryId, type),
+    ]);
     if ((existing as Array<{ id: number }>).length === 0) {
       return fail("Transaksi tidak ditemukan. Muat ulang halaman lalu coba lagi.");
     }
 
-    if (!(await categoryMatchesType(user.id, categoryId, type))) {
+    if (!categoryOk) {
       return fail("Kategori tidak ditemukan atau tidak cocok dengan tipe transaksi.");
     }
 
-    await db.execute(
+    await db.query(
       `UPDATE transactions
        SET category_id = ?, type = ?, amount = ?, note = ?, transaction_date = ?
        WHERE id = ? AND user_id = ?`,
@@ -325,7 +331,7 @@ export async function deleteTransactionAction(formData: FormData): Promise<void>
   if (!Number.isInteger(id) || id <= 0) return;
 
   try {
-    await db.execute("DELETE FROM transactions WHERE id = ? AND user_id = ?", [id, user.id]);
+    await db.query("DELETE FROM transactions WHERE id = ? AND user_id = ?", [id, user.id]);
   } catch {
     redirect(`/riwayat?month=${month}&delete_error=1`);
   }
@@ -356,7 +362,7 @@ export async function createCategoryAction(
   let colorHex: string;
   try {
     colorHex = await pickDistinctColor(user.id, type, preferred);
-    await db.execute(
+    await db.query(
       `INSERT INTO categories (user_id, name, type, icon_name, color_hex, is_custom)
        VALUES (?, ?, ?, ?, ?, TRUE)`,
       [user.id, name, type, iconName || "Package", colorHex],

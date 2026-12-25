@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { cacheLife, cacheTag, updateTag } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -27,6 +28,15 @@ type SessionRow = {
 
 const SESSION_COOKIE = "ecash_session";
 const SESSION_DAYS = 30;
+const SESSION_CACHE_LIFE = { stale: 300, revalidate: 300, expire: 3600 } as const;
+
+function sessionCacheTag(tokenHash: string): string {
+  return `ecash:s:${tokenHash}`;
+}
+
+function userAuthCacheTag(userId: number): string {
+  return `ecash:auth:${userId}`;
+}
 
 function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString("hex");
@@ -104,7 +114,7 @@ export async function createSession(userId: number): Promise<void> {
   const token = crypto.randomBytes(32).toString("hex");
   const tokenHash = hashSessionToken(token);
   const expiresAt = sessionExpiry();
-  await db.execute(
+  await db.query(
     "INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)",
     [tokenHash, userId, expiresAt],
   );
@@ -117,22 +127,23 @@ export async function deleteCurrentSession(): Promise<void> {
   if (token) {
     await connection();
     const tokenHash = hashSessionToken(token);
-    await db.execute("DELETE FROM sessions WHERE id = ?", [tokenHash]).catch(() => {});
+    updateTag(sessionCacheTag(tokenHash));
+    await db.query("DELETE FROM sessions WHERE id = ?", [tokenHash]).catch(() => {});
   }
   await clearSessionCookie();
 }
 
-// Deduplikasi lookup session dalam satu request (mis. /profile memanggil
-// requireUser berkali-kali lewat helper data) tanpa meng-cache lintas request.
-export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE)?.value;
-  if (!token) return null;
+type CachedSession = {
+  user: AuthUser;
+  expiresAtMs: number;
+};
 
-  // cookies() sudah menandakan request-time; connection() tidak diperlukan di
-  // sini agar lookup sesi boleh masuk ke App Shell yang spesifik per sesi.
-  const tokenHash = hashSessionToken(token);
-  const [rows] = await db.execute(
+async function loadSessionUser(tokenHash: string): Promise<CachedSession | null> {
+  "use cache";
+  cacheLife(SESSION_CACHE_LIFE);
+  cacheTag(sessionCacheTag(tokenHash));
+
+  const [rows] = await db.query(
     `SELECT u.id, u.name, u.email, s.expires_at
      FROM sessions s
      INNER JOIN users u ON u.id = s.user_id
@@ -144,14 +155,33 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
   const session = sessions[0];
   if (!session) return null;
 
-  const expiresAt = new Date(session.expires_at);
-  if (Number.isNaN(expiresAt.getTime()) || expiresAt <= new Date()) {
-    await db.execute("DELETE FROM sessions WHERE id = ?", [tokenHash]).catch(() => {});
+  cacheTag(userAuthCacheTag(session.id));
+  const expiresAtMs = new Date(session.expires_at).getTime();
+  return {
+    user: { id: session.id, name: session.name, email: session.email },
+    expiresAtMs,
+  };
+}
+
+// Deduplikasi lookup session dalam satu request (mis. /profile memanggil
+// requireUser berkali-kali lewat helper data) dan cache lintas request per tokenHash.
+export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+
+  const tokenHash = hashSessionToken(token);
+  const cached = await loadSessionUser(tokenHash);
+  if (!cached) return null;
+
+  if (Number.isNaN(cached.expiresAtMs) || cached.expiresAtMs <= Date.now()) {
+    updateTag(sessionCacheTag(tokenHash));
+    await db.query("DELETE FROM sessions WHERE id = ?", [tokenHash]).catch(() => {});
     await clearSessionCookie();
     return null;
   }
 
-  return { id: session.id, name: session.name, email: session.email };
+  return cached.user;
 });
 
 export async function requireUser(): Promise<AuthUser> {
@@ -162,7 +192,7 @@ export async function requireUser(): Promise<AuthUser> {
 
 export async function getUserByEmail(email: string): Promise<UserRow | null> {
   await connection();
-  const [rows] = await db.execute(
+  const [rows] = await db.query(
     "SELECT id, name, email, password_hash FROM users WHERE email = ? LIMIT 1",
     [email],
   );
@@ -173,7 +203,7 @@ export async function getUserByEmail(email: string): Promise<UserRow | null> {
 export async function createUser(name: string, email: string, password: string): Promise<number> {
   await connection();
   const passwordHash = createPasswordHash(password);
-  const [result] = await db.execute(
+  const [result] = await db.query(
     "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
     [name.trim(), email, passwordHash],
   );
@@ -183,7 +213,7 @@ export async function createUser(name: string, email: string, password: string):
 
 export async function verifyUserPassword(userId: number, password: string): Promise<boolean> {
   await connection();
-  const [rows] = await db.execute(
+  const [rows] = await db.query(
     "SELECT password_hash FROM users WHERE id = ? LIMIT 1",
     [userId],
   );
@@ -194,22 +224,23 @@ export async function verifyUserPassword(userId: number, password: string): Prom
 export async function updateUserPassword(userId: number, newPassword: string): Promise<void> {
   await connection();
   const passwordHash = createPasswordHash(newPassword);
-  await db.execute("UPDATE users SET password_hash = ? WHERE id = ?", [passwordHash, userId]);
+  await db.query("UPDATE users SET password_hash = ? WHERE id = ?", [passwordHash, userId]);
+  updateTag(userAuthCacheTag(userId));
 
   // Keep the current device signed in; invalidate other sessions.
   const cookieStore = await cookies();
   const currentToken = cookieStore.get(SESSION_COOKIE)?.value;
   if (currentToken) {
     const currentHash = hashSessionToken(currentToken);
-    await db.execute("DELETE FROM sessions WHERE user_id = ? AND id <> ?", [userId, currentHash]);
+    await db.query("DELETE FROM sessions WHERE user_id = ? AND id <> ?", [userId, currentHash]);
   } else {
-    await db.execute("DELETE FROM sessions WHERE user_id = ?", [userId]);
+    await db.query("DELETE FROM sessions WHERE user_id = ?", [userId]);
   }
 }
 
 export async function seedDefaultCategoriesForUser(userId: number): Promise<void> {
   await connection();
-  const [rows] = await db.execute(
+  const [rows] = await db.query(
     "SELECT id FROM categories WHERE user_id = ? LIMIT 1",
     [userId],
   );
@@ -245,7 +276,7 @@ export async function seedDefaultCategoriesForUser(userId: number): Promise<void
     iconName,
     colorHex,
   ]);
-  await db.execute(
+  await db.query(
     `INSERT INTO categories (user_id, name, type, icon_name, color_hex, is_custom)
      VALUES ${values}`,
     params,

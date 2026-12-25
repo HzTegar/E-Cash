@@ -26,6 +26,9 @@ function loadConfig() {
     dateStrings: true,
     waitForConnections: true,
     connectionLimit: 10,
+    enableKeepAlive: true,
+    keepAliveInitialDelay: 10000,
+    connectTimeout: 10000,
     // SSL disarankan untuk DB hosting (mis. PlanetScale/Railway/Aiven/MySQL cloud).
     ssl: useSsl ? { rejectUnauthorized: true } : undefined,
     // Hanya untuk MySQL 8 lokal tanpa TLS; jangan aktifkan di produksi.
@@ -36,7 +39,4 @@ function loadConfig() {
 const globalForDb = globalThis as typeof globalThis & { ecashPool?: Pool };
 
 export const db = globalForDb.ecashPool ?? mysql.createPool(loadConfig());
-
-if (!isProduction) {
-  globalForDb.ecashPool = db;
-}
+globalForDb.ecashPool = db;
